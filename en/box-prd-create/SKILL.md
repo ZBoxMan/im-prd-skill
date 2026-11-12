@@ -142,7 +142,7 @@ When a visual difference must be expressed, **write the qualitative relation** i
 
 - Truncation line counts: e.g. "summary at most 2 lines", "collapse beyond 5 lines" (Box ruling 2026-10-31: line counts are content rules)
 
-- Time: cooldown 24 hours, exposure dwell at least 1 second, animated image 1 to 4 seconds
+- Time: cooldown {N} hours, exposure dwell at least {N} seconds, animated image {N} to {M} seconds (placeholder example: it only shows that this kind of number may be written; take the actual value from ZYMIX rules or a Box ruling, never cite it as an existing scheme)
 - Counts: daily exposure cap, minimum interval between two exposures, frame count 5 to 20 frames
 - Content: character limits: **those that vary by locale or layout** are written "configured per locale" without a number; **global hard limits** (e.g. nickname at most 32 characters, group name at most 64 characters) are product constraints and are written as usual
 - Business thresholds: group-member-count tiers, error-count limits
