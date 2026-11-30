@@ -20,7 +20,8 @@ Build on the whiteboard `<FigJam whiteboard fileKey>`:
 - **The feature list must align item by item with the annotation cards**: every independent feature block in the cards needs a matching row. In practice the four most often missed are asset specs, disclosure-type components, server-side validation, and rate limiting with config fetching
 - When done, copy and paste the whole thing back into the matching zone of the prototype PRD
 
-**Three API limitations**
-- TABLE column widths are read-only, and TABLE **has no `resize` method**. `createTable` defaults to 4 columns at 768 total width, which stretches the description column very tall; it can only be widened by hand in the UI. Plan the column count once, up front
+**API usage notes**
+- Use `createTable(numRows, numColumns)` with the planned column count, then widen the description column with `resizeColumn(columnIndex, width)`. Column indices start at 0. For a four-column table, start with widths of 280 / 300 / 900 / 240 px and adjust to fit the content. [Figma TableNode documentation](https://developers.figma.com/docs/plugins/api/TableNode/)
+- `SHAPE_WITH_TEXT` does not grow taller automatically as you add text, and overflow can appear as an ellipsis. Estimate the height from the font, width and expected number of lines, then adjust with `resize(width, height)`. Allow extra height for diamonds because they narrow toward the top and bottom. Check a screenshot for clipped text. [Figma ShapeWithTextNode documentation](https://developers.figma.com/docs/plugins/api/ShapeWithTextNode/)
 - TABLE, CONNECTOR and SHAPE_WITH_TEXT are disabled in design mode; copying back into the prototype PRD can only be done manually in the UI with Cmd+C / Cmd+V
 - To read FigJam structure use a read-only `figma_execute` script (the bridge plugin runs on the FigJam side), or `figjam_get_board_contents` / `figjam_get_connections`

@@ -20,7 +20,8 @@
 - **功能清单要与说明卡逐条对齐**：说明卡里每一块独立功能都要有对应行。实战中最容易漏的是素材规格、披露类组件、后台侧校验、频控与配置拉取这四类
 - 做好后整体复制粘贴回原型 PRD 对应大区
 
-**三个 API 限制**
-- TABLE 的列宽只读，且 TABLE **没有 `resize` 方法**。`createTable` 默认 4 列共 768 宽，描述列会被撑得很高，只能人工在 UI 里拖宽。列数要一次规划好
+**API 操作要点**
+- 用 `createTable(行数, 列数)` 按规划创建列，再用 `resizeColumn(列索引, 宽度)` 单独加宽描述列。列索引从 0 开始，四列表格可先用 280 / 300 / 900 / 240 px，再按内容调整。[Figma TableNode 文档](https://developers.figma.com/docs/plugins/api/TableNode/)
+- `SHAPE_WITH_TEXT` 不会随文字自动长高，文字放不下时可能显示省略号。先按实际字体、宽度和预计换行数估高，再用 `resize(宽度, 高度)` 调整。菱形两端收窄，要预留额外高度。画完截图检查是否有文字被截断。[Figma ShapeWithTextNode 文档](https://developers.figma.com/docs/plugins/api/ShapeWithTextNode/)
 - TABLE、CONNECTOR、SHAPE_WITH_TEXT 在 design 模式被禁用，复制回原型 PRD 只能 UI 手动 Cmd+C / Cmd+V
 - FigJam 读结构用 `figma_execute` 只读脚本（桥接插件在 FigJam 端运行），或 `figjam_get_board_contents` / `figjam_get_connections`

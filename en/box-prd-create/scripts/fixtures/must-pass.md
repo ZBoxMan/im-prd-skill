@@ -31,3 +31,35 @@ Description:
 16. Rule: red packets expire after 24 hours; unread chats show a red dot
 17. Rule: the toggle is grayed out while offline
 18. Rule: file size up to 2 GB; the summary shows at most 2 lines
+19. The export includes AI2, pay-04 and AGE12 as labels.
+
+## Role view summary
+| A member sees a confirmation (per Q2 recommendation). |
+
+## Invite members
+
+### 1 Invite dialog
+1. The owner can open the invite dialog.
+2. The owner can invite members.
+3. Tapping the row selects the member.
+   1. This nested item does not count toward the card limit.
+4. Tapping it again deselects the member.
+5. Confirming sends the invite.
+6. Closing after confirmation returns to the list.
+7. Closing before confirmation clears the selection.
+8. Closing after a failure keeps the selection.
+
+### 2 Invite status
+1. Pending invites can be viewed in the list.
+2. Selecting an invite opens its details.
+3. Sending an invite adds it to the list.
+4. Canceling an invite removes it.
+5. An accepted invite displays its status.
+6. An expired invite displays its status.
+7. A declined invite displays its status.
+8. A failed send can be retried.
+9. Tapping Back returns to the list.
+
+## Risks
+- Duplicate notifications | blocks launch | Q1
+- Delivery receipts provide evidence that two alerts reached the same user.

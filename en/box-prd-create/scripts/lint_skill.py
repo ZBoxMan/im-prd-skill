@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 NORMS = ROOT / "references" / "im-norms"
 FIX = Path(__file__).resolve().parent / "fixtures"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lint_card_text import brand_pattern, lint, load_brands  # noqa: E402
+from lint_card_text import brand_pattern, card_item_warnings, lint, load_brands  # noqa: E402
 
 # Sibling skills (box-figma-prd, box-prd-review, dual-panel-prd) reference this skill by section name
 ANCHORS = ["## Design system", "## Generation flow", "## Rulings", "## FigJam flowcharts and feature list",
@@ -124,12 +124,16 @@ for row in re.findall(r"^\|([^|\n]+)\|\s*([A-Z]+-D?\d{1,3})\s*\|([^|\n]+)\|", ow
         elif not re.search(r"(?i:see)\s*" + re.escape(owner) + r"(?!\d)", entries[o][2]):
             bad(f"ownership \"{concept}\": {o} does not say \"see {owner}\"")
 
-# 5. Lint fixture regression: must-pass has 0 hits; every body line of must-flag hits at least once
-for no, name, frag, _ in lint(FIX / "must-pass.md", brand_re):
+# 5. Lint fixture regression: must-pass has 0 hits and one length warning; every must-flag body line hits at least once
+must_pass = FIX / "must-pass.md"
+for no, name, frag, _ in lint(must_pass, brand_re):
     bad(f"fixtures/must-pass.md:{no}: false positive [{name}] {frag!r}")
+warnings = card_item_warnings(must_pass.read_text(encoding="utf-8"))
+if warnings != [("2 Invite status", 9)]:
+    bad(f"fixtures/must-pass.md: unexpected card length warnings {warnings!r}")
 flagged = {no for no, *_ in lint(FIX / "must-flag.md", brand_re)}
 for no, line in enumerate((FIX / "must-flag.md").read_text(encoding="utf-8").splitlines(), 1):
-    if line.strip() and not line.startswith("Description"):
+    if line.strip() and not line.startswith(("Description", "## ", "### ")):
         if no not in flagged:
             bad(f"fixtures/must-flag.md:{no}: missed ← {line.strip()}")
 

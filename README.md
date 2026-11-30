@@ -29,10 +29,12 @@ How this skill handles it:
 
 ## Workflow
 
+Start by checking what causes the reported problem. Compare alternatives, including leaving the current behavior in place, and pick a test that could reverse the recommendation. Carry unresolved assumptions into the delivery draft and ask a fresh reader to trace a future rule change. The same decision process works for a written spec or a prototype. [Evidence-to-delivery workflow](en/box-prd-create/references/decision-workflow.md)
+
 | Step | What happens |
 |---|---|
 | 0 Product framing | Confirm the conversation type (one-on-one / group / channel / community), platforms, end-to-end encryption, whether strangers can reach users, and feasibility prerequisites |
-| 1 Lock the source of truth | Record the Figma file and nodes; tag each requirement as defined / to-confirm / suggested |
+| 1 Lock the source of truth | Record the source document or relevant Figma nodes and tag each requirement as defined / to-confirm / suggested |
 | 2 IM norms check | Read the matching modules: follow baselines, default conventions, handle divergences by level |
 | 3 Competitor reference | External research only for capabilities the library does not cover |
 | 4 State coverage matrix | General dimensions plus module must-ask states, each marked covered / not applicable / undefined |
@@ -41,7 +43,7 @@ How this skill handles it:
 | 7 Write gate | `lint_card_text.py --gate` passes and the decision-maker approves before anything is written |
 | 8 Write cards and self-check | Self-check after each batch; finish with an acceptance receipt |
 
-Delivery draft order: Decisions for Box → Defaulted to recommendation → Open items → Role view summary → Cards → Feature list → Acceptance checkpoints (≤ 12) → Suggested follow-ups.
+Delivery draft order: Decisions for Box → Defaulted to recommendation → Open items → Success metrics → Role view summary → Cards → Feature list → Acceptance checkpoints (≤ 12) → Risks → Suggested follow-ups.
 
 ## Layout
 

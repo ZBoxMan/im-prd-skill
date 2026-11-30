@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 NORMS = ROOT / "references" / "im-norms"
 FIX = Path(__file__).resolve().parent / "fixtures"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lint_card_text import brand_pattern, lint, load_brands  # noqa: E402
+from lint_card_text import brand_pattern, card_item_warnings, lint, load_brands  # noqa: E402
 
 # 兄弟技能（box-figma-prd、box-prd-review、dual-panel-prd）按章节名引用本技能
 ANCHORS = ["## 设计系统", "## 生成流程", "## 裁决记录", "## FigJam 流程图与功能清单",
@@ -134,13 +134,16 @@ for row in re.findall(r"^\|([^|\n]+)\|\s*([A-Z]+-D?\d{1,3})\s*\|([^|\n]+)\|", ow
         elif f"见 {owner}" not in entries[o][2] and f"见{owner}" not in entries[o][2]:
             bad(f"归属表「{concept}」: {o} 未写「见 {owner}」")
 
-# 5. lint 夹具回归：must-pass 必须 0 命中；must-flag 每条正文行至少命中一次
-if lint(FIX / "must-pass.md", brand_re):
-    for no, name, frag, _ in lint(FIX / "must-pass.md", brand_re):
-        bad(f"fixtures/must-pass.md:{no}: 误报 [{name}] {frag!r}")
+# 5. lint 夹具回归：must-pass 必须 0 命中且有一条超长提示；must-flag 每条正文行至少命中一次
+must_pass = FIX / "must-pass.md"
+for no, name, frag, _ in lint(must_pass, brand_re):
+    bad(f"fixtures/must-pass.md:{no}: 误报 [{name}] {frag!r}")
+warnings = card_item_warnings(must_pass.read_text(encoding="utf-8"))
+if warnings != [("2 邀请状态", 9)]:
+    bad(f"fixtures/must-pass.md: 意外的说明卡条数提示 {warnings!r}")
 flagged = {no for no, *_ in lint(FIX / "must-flag.md", brand_re)}
 for no, line in enumerate((FIX / "must-flag.md").read_text(encoding="utf-8").splitlines(), 1):
-    if line.strip() and not line.startswith("说明"):
+    if line.strip() and not line.startswith(("说明", "## ", "### ")):
         if no not in flagged:
             bad(f"fixtures/must-flag.md:{no}: 漏报 ← {line.strip()}")
 

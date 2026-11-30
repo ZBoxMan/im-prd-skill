@@ -31,3 +31,23 @@ The norms library has no direct evidence
 14. Title color #19C565
 15. Spacing 16px between rows
 16. Use B1 color for the title
+17. Use #19C56580
+18. Use rgb(1, 2, 3)
+19. Use RGBA (1, 2, 3, 0.5)
+20. Use hsl(20 30% 40%)
+21. Use hsla(20, 30%, 40%, 0.5)
+22. See AI-02
+23. See PRIV-D04
+
+## Role view summary
+| A member sees #19C56580 |
+
+### 1 Role view summary
+1. Follow the Q2 recommendation
+
+## Risks
+- Resolve per PRIV-D04
+
+### 3 Risk notice
+1. Follow Q1
+2. Include the evidence

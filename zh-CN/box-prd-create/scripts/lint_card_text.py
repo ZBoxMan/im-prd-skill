@@ -6,6 +6,7 @@
 退出码：0 = 无命中；1 = 有命中。
 交付稿里不该有代码块与引用行，出现即报（避免整段绕过检查），其内容照常检查。
 「待 Box 裁决」「已按推荐默认」「未决」「建议后续」小节里不查议题编号、分类词与 {待定}。
+「角色视角速览」与「风险」可引用议题编号，风险可说明证据。
 """
 import re
 import sys
@@ -44,7 +45,9 @@ FONT_TOKEN = r"(?:D_[LMS]_800|H[1-3]_700|Body_[LS]_[5-7]00|Caption_[MS]_[56]00|M
 UNIT_AFTER = r"(?!\s*[页起次天日月年号人条个张份届期])"
 
 CHECKS = [
-    ("色值", re.compile(r"#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3}\b")),
+    ("色值", re.compile(
+        r"#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![A-Za-z0-9_])"
+        r"|(?<![A-Za-z0-9_-])(?i:rgba?|hsla?)\s*\(")),
     ("颜色/字体 token", re.compile(
         r"(?<![A-Za-z0-9_])" + FONT_TOKEN + r"(?![A-Za-z0-9_])"
         r"|(?:使用|采用|改为|色值为|颜色为|填充为|底色为)\s*" + COLOR_TOKEN + r"(?![A-Za-z0-9_])"
@@ -78,18 +81,25 @@ CHECKS = [
     ("列表标记", re.compile(r"^\s*(?:[b-h]|ii|iii|iv|v|vi|vii)\.\s|^\s*a\.\s*\d+-\s")),
     ("旧判断写法", re.compile(r"判断\s*\d+\s*[:：]")),
     ("「交互：」分节", re.compile(r"^\s*(?:\d+\.\s*)?交互\s*[:：]")),
-    ("规范库 ID", re.compile(r"(?<![A-Za-z])(?i:(?:ACC|REL|LIST|SEND|ACT|MEDIA|GRP|NOTI|SAFE|MISC|UI|UX)-?D?)\d{1,3}(?!\d)")),
+    ("规范库 ID", re.compile(
+        r"(?<![A-Za-z])(?i:(?:ACC|REL|LIST|SEND|ACT|MEDIA|GRP|NOTI|SAFE|MISC|UI|UX)-?D?)\d{1,3}(?!\d)"
+        # 13–26 模块的部分前缀与常见英文单词重叠（AI、PAY、AGE），只识别规范的大写带连字符写法。
+        r"|(?<![A-Za-z])(?:ADS|AGE|AI|BOT|DISC|ENF|FEED|INV|PAY|PRIV|PTS|RICH|SUP|WAL)-D?\d{1,3}(?!\d)")),
     ("卡内待裁决残留", re.compile(r"待\s*Box|待裁决|裁决后补")),
     ("品牌名拆写", re.compile(r"微\s+信|电\s+报")),
     ("卡内裁决占位", re.compile(r"(?<![A-Za-z])Q\d{1,2}(?!\d)(?!\s*(?:迭代|季度|上线|版本|发布|规划))|待\s*Box\s*裁决\s*Q")),
     ("样例说明语", re.compile(r"数值为示意|本例没有必问项|示意值|暂定值|为暂定|仅供示意|数值仅供参考")),
     ("规范库措辞进卡", re.compile(r"偏离.{0,12}(?:惯例|基线)|国内主流产品|隐私优先类产品|一家产品")),
-    ("内部术语", re.compile(r"规范库|已取证|有取证|未取证|取证较少|已调研产品|规范量级|基线规则|惯例档|分歧点|evidence")),
+    ("内部术语", re.compile(r"规范库|已取证|有取证|未取证|取证较少|已调研产品|规范量级|基线规则|惯例档|分歧点")),
+    ("卡内取证术语", re.compile(r"\bevidenc(?:e|ed)\b", re.I)),
 ]
 
 # 只认模板里的四个二级标题，避免「### 3 未决消息提示」这类卡标题被误当成决策区
 DECISION_HEADING = re.compile(r"^##\s*(待\s*Box\s*裁决|已按推荐默认|未决项|建议后续)\s*$")
 SKIP_IN_DECISION = {"卡内裁决占位", "规范库措辞进卡", "必问未裁决", "卡内待裁决残留", "待查未补"}
+ROLE_HEADING = re.compile(r"^##\s*角色视角速览\s*$")
+RISK_HEADING = re.compile(r"^##\s*风险\s*$")
+MAX_TOP_ITEMS = 8
 
 
 GATE_CHECKS = [("必问未裁决", re.compile(r"\{待定[:：][^}]*\}"))]
@@ -115,12 +125,28 @@ def default_warnings(path):
     return out
 
 
+def card_item_warnings(text):
+    """统计每个三级卡标题下的无缩进编号条目。"""
+    warnings, title, count = [], None, 0
+    for line in text.splitlines() + ["## "]:
+        if line.startswith("#"):
+            if title and count > MAX_TOP_ITEMS:
+                warnings.append((title, count))
+            title = line[4:].strip() if line.startswith("### ") else None
+            count = 0
+        elif title and re.match(r"\d+\.\s", line):
+            count += 1
+    return warnings
+
+
 def lint(path, brand_re, gate=False):
     hits = []
-    in_decision = False
+    in_decision = in_role = in_risk = False
     for no, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         if line.startswith("#"):
             in_decision = bool(DECISION_HEADING.match(line))
+            in_role = bool(ROLE_HEADING.match(line))
+            in_risk = bool(RISK_HEADING.match(line))
         fence = line.strip().startswith(("```", "~~~"))
         if fence or line.lstrip().startswith(">"):
             hits.append((no, "代码块或引用行", line.strip()[:3], line))
@@ -130,6 +156,10 @@ def lint(path, brand_re, gate=False):
             hits.append((no, "品牌名", m.group(0), line))
         for name, rx in CHECKS + (GATE_CHECKS if gate else []):
             if in_decision and name in SKIP_IN_DECISION:
+                continue
+            if (in_role or in_risk) and name == "卡内裁决占位":
+                continue
+            if in_risk and name == "卡内取证术语":
                 continue
             for m in rx.finditer(line):
                 if m.group(0):
@@ -166,6 +196,8 @@ def main(argv):
         flist = re.split(r"^## 功能清单\s*$", text, maxsplit=1, flags=re.M)
         if len(flist) > 1 and "{待定" in flist[1].split("\n## ", 1)[0]:
             print(f"{p}: 提示（不计命中）[功能清单含 {{待定}}] 未裁决处写「以卡内为准」")
+        for title, count in card_item_warnings(text):
+            print(f"{p}: 提示（不计命中）[单卡 {count} 条 > {MAX_TOP_ITEMS}] 「{title}」先删可推出、可引用、背景类的句子，仍超再按元素或状态拆卡")
         for no, frag, line in default_warnings(p):
             print(f"{p}:{no}: 提示（不计命中）[默认清单疑似必问] {frag!r}  ← {line.strip()[:80]}；核对对应规范库条目：标 级别：必问 或「按必问处理」的移到待 Box 裁决，标可默认的照常保留")
     print(f"命中 {total} 处" if total else "通过：0 命中")

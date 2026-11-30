@@ -32,6 +32,8 @@ A concept's tier, options, recommendation and magnitude are given only in the ow
 | Last seen shown to the blocked party | REL-08 | SEND-19 |
 | Silence and unread accumulation during mute | NOTI-04 | LIST-02 |
 | Approver, request state chain and validity period of group join approval | GRP-08 | GRP-19 |
+| Permission to change the join approval toggle | GRP-34 | GRP-19 |
+| Pending requests when join approval is turned off | GRP-33 | GRP-19 |
 | Default audience of feed posts and stories (including tightening for minor accounts) | FEED-20 | REL-26 (must define "default visibility scope"), AGE-17 |
 | Age-judging basis and defaults for accounts that have not completed age confirmation | AGE-07 | FEED-20, PAY-23, ACC-28, WAL-12, ADS-17, PRIV-27, PTS-12 |
 | Prompt when the original content disappears while a feed interaction is in flight | FEED-08 | FEED-03 |
