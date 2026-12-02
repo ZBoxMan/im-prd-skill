@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="prd-version" content="1.0.0">
+  <meta name="changelog" content="1.0.0 初稿，包含预览、应用和取消字号调整。">
+  <title>调整阅读字号 · 交互需求模板</title>
+  <style data-prd-shell>
+/* The review surface owns its palette. The product frame has its own cascade. */
+:root {
+  --review-canvas: #171b1c;
+  --review-paper: #1e2425;
+  --review-raised: #293132;
+  --review-line: #435052;
+  --review-ink: #f2f4ef;
+  --review-muted: #b7c4c1;
+  --review-link: #abe2cb;
+  --review-focus: #ffce7d;
+  --review-font: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: var(--review-canvas);
+}
+
+:where(.mast, .preview-head, .conditions, .doc-panel) {
+  color-scheme: dark;
+  color: var(--review-ink);
+  font: 1rem/1.55 var(--review-font);
+  overflow-wrap: anywhere;
+}
+
+:where(.mast, .preview-head, .conditions, .doc-panel),
+:where(.mast, .preview-head, .conditions, .doc-panel) * {
+  box-sizing: border-box;
+}
+
+.mast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+  padding: .875rem clamp(1rem, 3vw, 2.75rem);
+  border-block-end: 1px solid var(--review-line);
+}
+
+.mast-title { min-inline-size: 0; }
+.mast h1 { margin: 0; font-size: clamp(1.15rem, 2vw, 1.45rem); line-height: 1.25; }
+.mast p, .preview-head p { margin: .2rem 0 0; color: var(--review-muted); font-size: .875rem; }
+
+.workspace, .preview-panel, .doc-panel { min-inline-size: 0; }
+.doc-panel { container-type: inline-size; background: var(--review-paper); }
+.doc-panel, .preview-panel { padding: clamp(1rem, 2.6vw, 2.5rem); }
+.doc-panel > :where(.doc-nav, .doc-page) { max-inline-size: 65ch; margin-inline: auto; }
+.doc-page + .doc-page { margin-block-start: 2.5rem; }
+
+/* A plain document, including one opened with scripts disabled, scrolls normally. */
+html:not([data-prd-interactive]) :is(.preview-panel, .doc-nav, .pane-switch, .mast [data-pane]) {
+  display: none;
+}
+html:not([data-prd-interactive]) .doc-page[hidden] { display: block; }
+
+.preview-head, .doc-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  margin-block-end: 1.35rem;
+}
+.preview-head h2 { margin: 0; font-size: 1.05rem; line-height: 1.35; }
+.doc-nav {
+  justify-content: flex-start;
+  padding-block-end: 1rem;
+  border-block-end: 1px solid var(--review-line);
+}
+.doc-nav label, .conditions label { color: var(--review-muted); font-size: .875rem; }
+
+:where(.mast, .preview-head, .conditions, .doc-nav) :is(button, select) {
+  min-block-size: 2.5rem;
+  max-inline-size: 100%;
+  padding: .4rem .7rem;
+  border: 1px solid #72817e;
+  border-radius: .4rem;
+  background: var(--review-raised);
+  color: var(--review-ink);
+  font: inherit;
+  font-size: .9rem;
+  line-height: 1.3;
+}
+:where(.mast, .preview-head, .conditions, .doc-nav) :is(button, select):enabled { cursor: pointer; }
+:where(.mast, .preview-head, .conditions, .doc-nav) :is(button, select):enabled:hover {
+  border-color: var(--review-link);
+}
+:where(.mast, .preview-head, .conditions, .doc-panel) :focus-visible {
+  outline: 3px solid var(--review-focus);
+  outline-offset: 3px;
+}
+.pane-switch { display: flex; flex-wrap: wrap; gap: .35rem; }
+.mast [data-pane][aria-pressed="true"] {
+  background: var(--review-ink);
+  border-color: var(--review-ink);
+  color: var(--review-canvas);
+  font-weight: 650;
+}
+
+.preview-panel { container-type: inline-size; }
+.stage {
+  --phone-width: 390;
+  --phone-height: 844;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.1rem;
+  min-inline-size: 0;
+  padding: .35rem .3rem;
+}
+.phone {
+  position: relative;
+  isolation: isolate;
+  flex: 0 1 auto;
+  inline-size: min(100%, calc(var(--phone-width) * 1px));
+  min-inline-size: 0;
+  aspect-ratio: var(--phone-width) / var(--phone-height);
+  overflow: hidden;
+  border-radius: var(--phone-radius, 1.5rem);
+  background: white;
+  box-shadow: 0 0 0 1px #82908d, 0 0 0 4px #343d3e;
+  color-scheme: light;
+  color: #191c1c;
+  font-family: system-ui, sans-serif;
+}
+/* Keep the logical artboard dimensions when fitting a frame into a small column. */
+.phone > .screen {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  inline-size: calc(var(--phone-width) * 1px);
+  block-size: calc(var(--phone-height) * 1px);
+  overflow: auto;
+  transform: scale(var(--prd-frame-scale, 1));
+  transform-origin: top left;
+}
+.phone:dir(rtl) > .screen { transform-origin: top right; }
+.conditions {
+  flex: 0 0 8.75rem;
+  min-inline-size: 0;
+  padding: .8rem;
+  border: 1px solid var(--review-line);
+  border-radius: .55rem;
+  background: var(--review-paper);
+}
+.conditions :is(h2, h3, h4) { margin: 0 0 .5rem; font-size: .9rem; line-height: 1.4; }
+.conditions label { display: grid; gap: .25rem; }
+.conditions label + label { margin-block-start: .6rem; }
+.conditions select { inline-size: 100%; }
+.conditions p { margin: .45rem 0 0; color: var(--review-muted); font-size: .85rem; }
+
+.doc-page { scroll-margin-block: 1rem; }
+.doc-page [id] { scroll-margin-block: 1rem; }
+.doc-page h2 { margin: 0 0 .8rem; font-size: clamp(1.65rem, 2.9vw, 2.15rem); line-height: 1.17; }
+.doc-page h3 { margin: 1.6rem 0 .55rem; font-size: 1.15rem; line-height: 1.35; }
+.doc-page h4 { margin: 1.15rem 0 .45rem; font-size: 1rem; }
+.doc-page p { margin: .65rem 0; }
+.doc-page :is(ul, ol) { padding-inline-start: 1.35rem; }
+.doc-page li + li { margin-block-start: .3rem; }
+.doc-page a { color: var(--review-link); text-decoration-thickness: 1px; text-underline-offset: .16em; }
+.doc-page a:hover { text-decoration-thickness: 2px; }
+.doc-page a[aria-current="location"] { font-weight: 700; text-decoration-style: double; }
+.doc-page :is(img, svg, video) { max-inline-size: 100%; height: auto; }
+.doc-page figure { margin: 1rem 0; }
+.doc-page figcaption, :is(.mast, .doc-panel, .preview-head, .conditions) .review-caption {
+  color: var(--review-muted);
+  font-size: .9rem;
+}
+.doc-page pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.doc-page code { font: .92em ui-monospace, monospace; }
+.doc-page :is(blockquote, .source-note) {
+  margin: 1rem 0;
+  padding: .6rem .85rem;
+  border-inline-start: 3px solid #85b7a6;
+  background: var(--review-raised);
+}
+.doc-page .rule-list { margin: .75rem 0; }
+.doc-page .rule-list dt { margin-block-start: .65rem; font-weight: 650; }
+.doc-page .rule-list dd { margin: .1rem 0 .7rem; }
+.doc-page .status-list { margin-block: .6rem; }
+.doc-page ol.review-flow {
+  display: grid;
+  gap: 1.45rem;
+  padding: 0;
+  list-style-position: inside;
+}
+.doc-page ol.review-flow > li {
+  position: relative;
+  min-inline-size: 0;
+  margin: 0;
+  padding: .6rem .75rem;
+  border: 1px solid var(--review-line);
+  border-radius: .35rem;
+}
+.doc-page ol.review-flow > li::marker { color: var(--review-link); font-weight: 650; }
+.doc-page ol.review-flow > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(100% + .35rem);
+  inset-inline-start: calc(50% - .25rem);
+  inline-size: .5rem;
+  block-size: .5rem;
+  border-right: 2px solid var(--review-muted);
+  border-bottom: 2px solid var(--review-muted);
+  transform: rotate(45deg);
+}
+/* Two or three short steps can fit across one line. Longer flows stay vertical. */
+@container (min-width: 35rem) {
+  .doc-page ol.review-flow:has(> li:nth-child(-n+3):last-child) {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .doc-page ol.review-flow:has(> li:nth-child(-n+3):last-child) > li:not(:last-child)::after {
+    inset-block-start: calc(50% - .25rem);
+    inset-inline-start: calc(100% + .35rem);
+    transform: rotate(-45deg);
+  }
+  .doc-page ol.review-flow:dir(rtl):has(> li:nth-child(-n+3):last-child) > li:not(:last-child)::after {
+    transform: rotate(135deg);
+  }
+}
+.table-scroll { max-inline-size: 100%; overflow-x: auto; }
+.doc-page table { inline-size: 100%; border-collapse: collapse; font-size: .94rem; }
+.doc-page caption { text-align: start; font-weight: 650; }
+.doc-page :is(th, td) {
+  padding: .55rem .65rem;
+  border-block-end: 1px solid var(--review-line);
+  text-align: start;
+  vertical-align: top;
+}
+.doc-page thead th { background: var(--review-raised); }
+
+html[data-prd-interactive] :is(.doc-page[hidden], .phone > .screen[hidden], .conditions[hidden], .conditions [data-for][hidden]) {
+  display: none !important;
+}
+html[data-prd-interactive] .doc-page { margin-block-start: 0; }
+
+@container (max-width: 29rem) {
+  .stage { flex-direction: column; align-items: center; gap: .85rem; }
+  .conditions { flex: none; inline-size: min(100%, calc(var(--phone-width) * 1px)); }
+}
+
+@media (max-width: 55.999rem) {
+  html[data-review-pane="spec"] .preview-panel,
+  html[data-review-pane="prototype"] .doc-panel { display: none; }
+  .mast { gap: .65rem; }
+}
+
+@media (min-width: 56rem) {
+  .mast :is(.pane-switch, [data-pane]) { display: none; }
+  html[data-prd-interactive] .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 45%) minmax(0, 1fr);
+  }
+  .preview-panel { border-inline-end: 1px solid var(--review-line); }
+}
+
+@media (min-height: 30rem) {
+  html[data-prd-interactive] body {
+    display: flex;
+    flex-direction: column;
+    block-size: 100vh;
+    block-size: 100dvh;
+    overflow: hidden;
+  }
+  html[data-prd-interactive] .workspace { display: grid; flex: 1; min-block-size: 0; }
+  html[data-prd-interactive] :is(.preview-panel, .doc-panel) { min-block-size: 0; overflow-y: auto; }
+}
+
+@media (min-width: 56rem) and (min-height: 30rem) {
+  .phone {
+    max-inline-size: min(100%, max(15rem, calc(var(--prd-fit-height, calc(100dvh - 13rem)) * var(--phone-width) / var(--phone-height))));
+  }
+}
+
+@media print {
+  html[data-prd-interactive] body, html[data-prd-interactive] .workspace, .doc-panel {
+    display: block !important;
+    block-size: auto !important;
+    overflow: visible !important;
+  }
+  body, .mast, .doc-panel, .doc-page :is(thead th, blockquote, .source-note) {
+    background: white;
+    color: black;
+  }
+  .mast { padding: 0 0 1rem; }
+  .preview-panel, .mast :is(.pane-switch, [data-pane]), .doc-nav { display: none !important; }
+  html[data-prd-interactive] .doc-page[hidden], .doc-page { display: block !important; }
+  .doc-panel { padding: 1rem 0; }
+  .doc-panel > .doc-page { max-inline-size: none; margin-block: 0 2rem; }
+  .doc-page a, .doc-page .review-caption { color: inherit; }
+}
+</style>
+  <style>
+    .phone .ts-view {
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+      color: #242923;
+      background: #fbfaf6;
+      font-family: system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    .ts-view *, .ts-view *::before, .ts-view *::after { box-sizing: border-box; }
+    .ts-view :where(button, input) { font: inherit; }
+    .ts-view button { cursor: pointer; }
+    .ts-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 62px;
+      padding: 8px 20px;
+      border-bottom: 1px solid #deded4;
+      font-size: 15px;
+      font-weight: 650;
+    }
+    .ts-top button {
+      min-height: 44px;
+      padding: 4px 8px;
+      color: #335642;
+      background: transparent;
+      border: 0;
+      font-weight: 650;
+    }
+    .ts-content { flex: 1; padding: 28px 23px; }
+    .ts-genre { margin: 0 0 9px; color: #58654f; font-size: 13px; }
+    .ts-title {
+      margin: 0 0 22px;
+      font-family: ui-serif, serif;
+      font-size: 30px;
+      font-weight: 650;
+      line-height: 1.38;
+    }
+    .ts-prose { font-size: 17px; line-height: 1.9; }
+    .ts-prose[data-size="large"] { font-size: 21px; }
+    .ts-prose p { margin: 0 0 1.05em; }
+    .ts-choices { margin: 0 0 24px; padding: 0; border: 0; }
+    .ts-choices legend, .ts-preview h4 {
+      margin: 0 0 10px;
+      padding: 0;
+      color: #4d5a4d;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .ts-choices label {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 55px;
+      border-bottom: 1px solid #deded4;
+      cursor: pointer;
+    }
+    .ts-choices input { width: 20px; height: 20px; margin: 0; accent-color: #365d46; }
+    .ts-preview { padding: 17px 18px; background: #f0efe7; border-radius: 12px; }
+    .ts-preview p { margin: 0; }
+    .ts-actions { margin-top: auto; padding: 12px 23px 24px; }
+    .ts-apply {
+      width: 100%;
+      min-height: 48px;
+      border: 0;
+      border-radius: 9px;
+      color: #fff;
+      background: #365d46;
+      font-weight: 650;
+    }
+    .ts-apply:disabled { cursor: default; color: #586358; background: #e1e5dc; }
+    .ts-view :focus-visible { outline: 3px solid #416c9e; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <header class="mast">
+    <div class="mast-title">
+      <h1>调整阅读字号</h1>
+      <p>交互需求模板</p>
+    </div>
+    <div class="pane-switch" role="group" aria-label="切换面板">
+      <button type="button" data-pane="prototype">原型</button>
+      <button type="button" data-pane="spec">规格</button>
+    </div>
+  </header>
+  <div class="workspace">
+    <aside class="preview-panel" aria-label="交互原型">
+      <div class="preview-head">
+        <h2>手机原型</h2>
+        <button type="button" data-reset>重置</button>
+      </div>
+      <div class="stage">
+        <div class="phone">
+          <section class="screen" data-screen="reader" data-feature="text-size" aria-label="文章正文">
+            <div class="ts-view">
+              <div class="ts-top">
+                <span>阅读</span>
+                <button type="button" id="ts-open">字号</button>
+              </div>
+              <div class="ts-content">
+                <p class="ts-genre">日常随笔</p>
+                <h3 class="ts-title">窗台上的树影</h3>
+                <div class="ts-prose" id="ts-article" data-size="standard">
+                  <p>下午三点，树影刚好落在窗台上。我把杯子往旁边挪了挪，给那片摇晃的叶子腾出位置。</p>
+                  <p>风起的时候，影子先动，才听见楼下树叶的声音。等我读完手边那一页，阳光已经爬上了杯沿。</p>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="screen" data-screen="size-picker" data-feature="text-size" aria-label="选择正文字号" hidden>
+            <div class="ts-view">
+              <div class="ts-top">
+                <span>正文字号</span>
+                <button type="button" id="ts-cancel">取消</button>
+              </div>
+              <div class="ts-content">
+                <fieldset class="ts-choices">
+                  <legend>选择字号</legend>
+                  <label><input type="radio" name="ts-size" value="standard" checked>标准</label>
+                  <label><input type="radio" name="ts-size" value="large">大号</label>
+                </fieldset>
+                <section class="ts-preview" aria-labelledby="ts-preview-label">
+                  <h4 id="ts-preview-label">阅读效果</h4>
+                  <p class="ts-prose" id="ts-sample" data-size="standard">下午三点，树影刚好落在窗台上。我把杯子往旁边挪了挪，给那片摇晃的叶子腾出位置。</p>
+                </section>
+              </div>
+              <div class="ts-actions">
+                <button class="ts-apply" type="button" id="ts-apply" disabled>应用</button>
+              </div>
+            </div>
+          </section>
+        </div>
+        <aside class="conditions" data-anno aria-label="原型旁注">
+          <div class="review-caption" data-for="size-picker">
+            <h3>预览字号</h3>
+            <p>选择立即作用于样文，点「应用」后正文才使用该字号。</p>
+          </div>
+        </aside>
+      </div>
+    </aside>
+    <main class="doc-panel">
+      <nav class="doc-nav" aria-label="规格导航">
+        <label for="ts-feature">查看规格</label>
+        <select id="ts-feature" data-feature-select>
+          <option value="overview">需求概览</option>
+          <option value="text-size">调整阅读字号</option>
+        </select>
+      </nav>
+      <article class="doc-page" id="overview">
+        <h2>需求概览</h2>
+        <h3>目的</h3>
+        <p>读者觉得字小时，可以用同一段文字比较两种字号，再把合适的字号应用到正在读的文章。</p>
+        <h3>功能清单</h3>
+        <ul>
+          <li><a href="#rules-text-size">调整阅读字号</a>支持预览、应用和取消。</li>
+        </ul>
+        <h3>主流程</h3>
+        <ol class="review-flow">
+          <li>在文章右上角点「字号」。</li>
+          <li>选「大号」，在「阅读效果」中查看样文。</li>
+          <li>点「应用」回到文章，正文使用大号。</li>
+        </ol>
+        <h3>分流</h3>
+        <p>读者可以<a href="#state-text-size/cancelled">取消本次调整</a>。当选项与当前字号相同，<a href="#state-text-size/unchanged">「应用」不可点</a>。</p>
+        <p class="source-note">此模板使用原创示意界面，设计视口为 390 × 844。</p>
+      </article>
+      <article class="doc-page" id="rules-text-size" data-start="reader">
+        <h2>调整阅读字号</h2>
+        <p>阅读页右上角的「字号」打开设置。进入时选中当前正文正在使用的字号。</p>
+        <h3>交互规则</h3>
+        <dl class="rule-list">
+          <div><dt>预览</dt><dd>标准为 17 像素，大号为 21 像素。点选后，样文立即改变字号。</dd></div>
+          <div><dt>应用</dt><dd>回到原文章，正文使用新字号。标题和工具栏使用各自的固定字号。</dd></div>
+          <div><dt>取消</dt><dd>回到原文章，保留打开设置前的正文字号。</dd></div>
+        </dl>
+        <h3>查看操作结果</h3>
+        <ul class="status-list">
+          <li>比较样文，查看<a href="#state-text-size/large-preview" data-state-screen="size-picker">标准改为大号</a>或<a href="#state-text-size/standard-preview" data-state-screen="size-picker">大号改为标准</a>。</li>
+          <li>应用后回到文章，查看<a href="#state-text-size/applied" data-state-screen="reader">大号正文</a>或<a href="#state-text-size/standard-body" data-state-screen="reader">恢复标准后的正文</a>。</li>
+          <li><a href="#state-text-size/cancelled" data-state-screen="reader">查看取消调整后的标准正文</a></li>
+          <li>使用大号的读者<a href="#state-text-size/large-unchanged" data-state-screen="size-picker">再次打开设置</a>时，大号仍被选中。</li>
+        </ul>
+        <h3>边界情况</h3>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">发生条件</th><th scope="col">读者看到的结果</th><th scope="col">查看状态</th></tr></thead>
+            <tbody>
+              <tr data-exception><td>选中的字号与正文相同</td><td>「应用」不可点，仍可改选或取消。</td><td><a href="#state-text-size/unchanged" data-state-screen="size-picker">查看同字号</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </main>
+  </div>
+  <script data-prd-runtime>
+/* Load this as a classic script. Product behavior can subscribe before initialization. */
+(() => {
+  "use strict";
+
+  const root = document.documentElement;
+  const pages = new Map();
+  const screens = new Map();
+  const states = new Map();
+  let featurePages = [];
+  let phone, conditions, featureSelect, firstPage, firstScreen, active;
+  let initializing = true;
+
+  function slug(page) {
+    return page.id.startsWith("rules-") ? page.id.slice(6) : "";
+  }
+
+  function startScreen(page) {
+    return screens.get(page.dataset.start) ||
+      [...screens.values()].find(screen => screen.dataset.feature === slug(page)) || firstScreen;
+  }
+
+  function pageFor(screen) {
+    return pages.get("rules-" + screen.dataset.feature) || firstPage;
+  }
+
+  function forPage(page) {
+    const source = page.id === "overview" && !page.dataset.start ? firstPage : page;
+    return { page, screen: startScreen(source), state: null, pane: "spec" };
+  }
+
+  function forScreen(screen, state = null) {
+    return { page: pageFor(screen), screen, state, pane: "prototype" };
+  }
+
+  function decode(value) {
+    try { return decodeURIComponent(value); }
+    catch { return value; }
+  }
+
+  function fromHash(hash) {
+    const id = decode(hash.replace(/^#/, ""));
+    if (!id) return forPage(pages.get("overview") || firstPage);
+    if (pages.has(id)) return forPage(pages.get(id));
+    if (states.has(id)) return { ...states.get(id) };
+
+    const target = document.getElementById(id);
+    if (target) {
+      const screen = target.closest(".phone > [data-screen]");
+      if (screen && screens.has(screen.dataset.screen)) return { ...forScreen(screen), target };
+      const page = target.closest(".doc-page");
+      if (page && pages.has(page.id)) {
+        const view = active && active.page === page ? { ...active } : forPage(page);
+        return { ...view, pane: "spec", target };
+      }
+      const panel = target.closest(".preview-panel, .doc-panel");
+      if (panel) {
+        const view = active || forPage(pages.get("overview") || firstPage);
+        return { ...view, pane: panel.matches(".doc-panel") ? "spec" : "prototype", target };
+      }
+    }
+
+    // Existing numbered links address features in document order, starting at one.
+    const params = new URLSearchParams(hash.replace(/^#/, ""));
+    const docNumber = /^doc(\d+)$/.exec(id);
+    const index = docNumber ? Number(docNumber[1]) : Number(params.get("p")) - 1;
+    const page = featurePages[index];
+    if (page) {
+      const branch = states.get("state-" + slug(page) + "/" + params.get("b"));
+      return branch ? { ...branch } : forPage(page);
+    }
+    return null;
+  }
+
+  function condition(key) {
+    if (!conditions) return undefined;
+    const fields = [...conditions.querySelectorAll("[data-condition]")]
+      .filter(field => field.dataset.condition === key);
+    const current = fields.find(field => !field.closest("[data-for][hidden]")) || fields[0];
+    return current?.value;
+  }
+
+  function filterConditions(screen) {
+    if (!conditions) return;
+    for (const item of conditions.querySelectorAll("[data-for]")) {
+      const names = item.dataset.for.trim().split(/\s+/);
+      item.hidden = !names.includes(screen) && !names.includes("*");
+    }
+    const entries = [...conditions.querySelectorAll("[data-for], [data-condition]")];
+    conditions.hidden = !entries.some(item => !item.closest("[data-for][hidden]"));
+  }
+
+  function sizeFrame() {
+    if (!phone.offsetWidth) return;
+    const panel = phone.closest(".preview-panel");
+    const top = phone.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
+    phone.style.setProperty("--prd-fit-height", Math.max(0, panel.clientHeight - top - 16) + "px");
+    const logical = Number(getComputedStyle(phone).getPropertyValue("--phone-width")) || 390;
+    phone.style.setProperty("--prd-frame-scale", String(phone.getBoundingClientRect().width / logical));
+    if (!conditions || conditions.parentElement !== phone.parentElement) return;
+    const stacked = getComputedStyle(phone.parentElement).flexDirection === "column";
+    // Keep keyboard and reading order aligned when the condition controls move above the frame.
+    if (stacked === (conditions.nextElementSibling === phone)) return;
+    const focus = conditions.contains(document.activeElement) ? document.activeElement : null;
+    if (stacked) phone.before(conditions);
+    else phone.after(conditions);
+    focus?.focus({ preventScroll: true });
+  }
+
+  function setPane(pane) {
+    root.dataset.reviewPane = pane;
+    for (const button of document.querySelectorAll(".mast [data-pane]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.pane === pane));
+    }
+  }
+
+  function selectPage(value) {
+    const key = value.replace(/^#/, "");
+    return pages.get(key) || pages.get("rules-" + key);
+  }
+
+  function takeFocus(node, scroll) {
+    if (!node) return;
+    if (!node.matches("a[href], button, select, input, textarea, summary, [tabindex]")) {
+      node.tabIndex = -1;
+    }
+    node.focus({ preventScroll: true });
+    if (scroll) node.scrollIntoView({ block: "nearest" });
+  }
+
+  function render(view, { focus = false, replay = false, source = "link" } = {}) {
+    const previous = active;
+    active = view;
+    for (const page of pages.values()) page.hidden = page !== view.page;
+    for (const screen of screens.values()) screen.hidden = screen !== view.screen;
+    setPane(view.pane);
+    sizeFrame();
+    if (featureSelect) {
+      const option = [...featureSelect.options].find(item => selectPage(item.value) === view.page);
+      featureSelect.selectedIndex = option?.index ?? -1;
+    }
+    filterConditions(view.screen.dataset.screen);
+    for (const link of document.querySelectorAll(".doc-page a[data-state-screen]")) {
+      const item = states.get(decode(link.hash.slice(1)));
+      if (item && item.page === view.page && item.state === view.state) {
+        link.setAttribute("aria-current", "location");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    }
+    if (previous?.page !== view.page) view.page.closest(".doc-panel").scrollTop = 0;
+    if (previous?.screen !== view.screen) {
+      view.screen.scrollTop = 0;
+      phone.closest(".preview-panel").scrollTop = 0;
+    }
+    if (replay || previous?.screen !== view.screen || previous?.state !== view.state) {
+      const snapshot = source === "initial" || source === "history" ? history.state?.prdReview?.snapshot : undefined;
+      document.dispatchEvent(new CustomEvent("prd:show", { detail: {
+        screen: view.screen.dataset.screen, feature: view.screen.dataset.feature, state: view.state,
+        source, snapshot
+      } }));
+    }
+    if (active !== view) return;
+    if (view.target) {
+      if (focus) takeFocus(view.target, false);
+      view.target.scrollIntoView({ block: "start" });
+    } else if (focus) {
+      const area = view.pane === "prototype" ? view.screen : view.page;
+      const heading = area.querySelector("h1, h2, h3, h4") || area;
+      takeFocus(heading, view.pane === "spec" || heading !== area);
+    }
+  }
+
+  function save(view, hash, replace, sameProductAnchor = false) {
+    const record = {
+      hash, page: view.page.id, screen: view.screen.dataset.screen,
+      state: view.state, pane: view.pane
+    };
+    const previous = history.state?.prdReview;
+    if (previous && "snapshot" in previous && (sameProductAnchor || (replace && previous.hash === hash))) {
+      record.snapshot = previous.snapshot;
+    }
+    const data = { ...history.state, prdReview: record };
+    if (replace) history.replaceState(data, "");
+    else history.pushState(data, "", hash);
+  }
+
+  // Store a structured-cloneable product snapshot on this entry only. A fresh
+  // deep link has no snapshot and can initialize its documented example state.
+  function remember(value) {
+    const entry = history.state?.prdReview;
+    if (!active || !entry || entry.hash !== location.hash) return false;
+    history.replaceState({ ...history.state, prdReview: { ...entry, snapshot: value } }, "");
+    return true;
+  }
+
+  function visit(view, hash, options) {
+    const sameProduct = active?.screen === view.screen && active?.state === view.state;
+    const same = hash === location.hash && active?.page === view.page && sameProduct;
+    // A local reference only changes reading position within the current product
+    // screen. Its history entry must retain the draft already shown on that screen.
+    save(view, hash, same, Boolean(view.target) && sameProduct);
+    render(view, options);
+  }
+
+  function show(name, options = {}) {
+    const screen = screens.get(name);
+    if (!screen) return false;
+    const key = options?.state || null;
+    const view = forScreen(screen, key);
+    const stateId = "state-" + screen.dataset.feature + "/" + key;
+    if (key && states.get(stateId)?.screen !== screen) return false;
+    const hash = "#" + (key ? stateId : view.page.id);
+    const moveFocus = active?.screen !== screen || !phone.contains(document.activeElement);
+    visit(view, hash, { focus: moveFocus, replay: true, source: "action" });
+    return true;
+  }
+
+  function restore(source = "initial") {
+    let view = fromHash(location.hash) || forPage(pages.get("overview") || firstPage);
+    const saved = history.state?.prdReview;
+    if (saved?.hash === location.hash && pages.has(saved.page) && screens.has(saved.screen)) {
+      view = {
+        ...view, page: pages.get(saved.page), screen: screens.get(saved.screen),
+        state: saved.state, pane: saved.pane === "prototype" ? "prototype" : "spec"
+      };
+    } else if (source === "history") {
+      source = "link";
+    }
+    save(view, location.hash, true);
+    render(view, { focus: source !== "initial", replay: true, source });
+  }
+
+  function reset() {
+    for (const field of conditions?.querySelectorAll("select[data-condition]") || []) {
+      const option = [...field.options].find(item => item.defaultSelected) || field.options[0];
+      field.selectedIndex = option?.index ?? -1;
+    }
+    document.dispatchEvent(new CustomEvent("prd:reset"));
+    show(startScreen(firstPage).dataset.screen);
+  }
+
+  function onClick(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey ||
+        event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
+    const control = event.target.closest("[data-pane], [data-to], [data-reset], a[href^='#']");
+    if (!control || control.hasAttribute("download") ||
+        (control.target && control.target.toLowerCase() !== "_self")) return;
+    if (control.matches(".mast [data-pane]")) {
+      const pane = control.dataset.pane;
+      if (pane !== "prototype" && pane !== "spec") return;
+      event.preventDefault();
+      active = { ...active, pane };
+      setPane(pane);
+      sizeFrame();
+      save(active, location.hash, true);
+    } else if (control.matches("[data-reset]")) {
+      event.preventDefault();
+      reset();
+    } else if (control.matches("[data-to]")) {
+      if (show(control.dataset.to)) event.preventDefault();
+    } else if (control.hash) {
+      const view = fromHash(control.hash);
+      if (!view) return;
+      event.preventDefault();
+      visit(view, control.hash, { focus: true, replay: !!view.state && !view.target });
+    }
+  }
+
+  function initialize() {
+    if (!initializing) return;
+    initializing = false;
+    phone = document.querySelector(".stage .phone");
+    if (!phone) return;
+    for (const page of document.querySelectorAll(".doc-panel .doc-page[id]")) pages.set(page.id, page);
+    for (const screen of phone.querySelectorAll(":scope > .screen[data-screen][data-feature]")) {
+      screens.set(screen.dataset.screen, screen);
+    }
+    featurePages = [...pages.values()].filter(page => slug(page));
+    firstPage = featurePages[0] || pages.values().next().value;
+    firstScreen = screens.values().next().value;
+    if (!firstPage || !firstScreen) return;
+    for (const page of featurePages) {
+      const prefix = "state-" + slug(page) + "/";
+      for (const link of page.querySelectorAll("a[href^='#state-'][data-state-screen]")) {
+        const id = decode(link.hash.slice(1));
+        const screen = screens.get(link.dataset.stateScreen);
+        if (id.startsWith(prefix) && id.length > prefix.length && screen?.dataset.feature === slug(page)) {
+          states.set(id, forScreen(screen, id.slice(prefix.length)));
+        }
+      }
+    }
+    conditions = phone.closest(".stage").querySelector(".conditions");
+    featureSelect = document.querySelector(".doc-nav [data-feature-select]");
+    featureSelect?.addEventListener("change", () => {
+      const page = selectPage(featureSelect.value);
+      if (page) visit(forPage(page), "#" + page.id);
+    });
+    document.addEventListener("click", onClick);
+    // A fragment traversal can fire both events. The saved view also distinguishes
+    // two product screens that share the same feature and address.
+    window.addEventListener("popstate", () => restore("history"));
+    window.addEventListener("hashchange", () => {
+      if (history.state?.prdReview?.hash !== location.hash) restore("link");
+    });
+    root.setAttribute("data-prd-interactive", "");
+    restore();
+    if ("ResizeObserver" in window) {
+      const observer = new ResizeObserver(sizeFrame);
+      observer.observe(phone);
+      observer.observe(phone.parentElement);
+    } else {
+      window.addEventListener("resize", sizeFrame);
+    }
+  }
+
+  window.PRD = { show, condition, remember };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initialize, { once: true });
+  } else {
+    setTimeout(initialize, 0);
+  }
+})();
+</script>
+  <script>
+    (() => {
+      const choices = [...document.querySelectorAll('input[name="ts-size"]')];
+      const article = document.getElementById('ts-article');
+      const sample = document.getElementById('ts-sample');
+      const apply = document.getElementById('ts-apply');
+      const samples = {
+        unchanged: ['standard', 'standard'],
+        'large-unchanged': ['large', 'large'],
+        'large-preview': ['standard', 'large'],
+        'standard-preview': ['large', 'standard'],
+        applied: ['large', 'large'],
+        'standard-body': ['standard', 'standard'],
+        cancelled: ['standard', 'standard']
+      };
+      let currentSize = 'standard';
+      let previewSize = 'standard';
+
+      function render() {
+        article.dataset.size = currentSize;
+        sample.dataset.size = previewSize;
+        for (const choice of choices) choice.checked = choice.value === previewSize;
+        apply.disabled = previewSize === currentSize;
+      }
+
+      function openPicker() {
+        let state;
+        if (previewSize === currentSize) {
+          state = currentSize === 'large' ? 'large-unchanged' : 'unchanged';
+        } else {
+          state = previewSize === 'large' ? 'large-preview' : 'standard-preview';
+        }
+        window.PRD.show('size-picker', { state });
+      }
+
+      function reset() {
+        currentSize = 'standard';
+        previewSize = 'standard';
+        render();
+      }
+
+      document.addEventListener('prd:reset', reset);
+      document.addEventListener('prd:show', ({ detail }) => {
+        const restoring = detail.source === 'history' || detail.source === 'initial';
+        if (restoring && detail.snapshot) {
+          ({ currentSize, previewSize } = detail.snapshot);
+        } else if (detail.source !== 'action' && samples[detail.state]) {
+          [currentSize, previewSize] = samples[detail.state];
+        } else if (detail.source !== 'action' && detail.screen === 'size-picker') {
+          previewSize = currentSize;
+        }
+        render();
+        window.PRD.remember({ currentSize, previewSize });
+      });
+
+      document.getElementById('ts-open').addEventListener('click', () => {
+        previewSize = currentSize;
+        openPicker();
+      });
+      for (const choice of choices) {
+        choice.addEventListener('change', () => {
+          previewSize = choice.value;
+          openPicker();
+        });
+      }
+      apply.addEventListener('click', () => {
+        if (currentSize === previewSize) return;
+        currentSize = previewSize;
+        window.PRD.show('reader', { state: currentSize === 'large' ? 'applied' : 'standard-body' });
+      });
+      document.getElementById('ts-cancel').addEventListener('click', () => {
+        previewSize = currentSize;
+        window.PRD.show('reader', { state: currentSize === 'standard' ? 'cancelled' : 'applied' });
+      });
+    })();
+  </script>
+<script type="application/json" id="prd-index" data-prd-index>{"version":"1.0.0","change":"1.0.0 初稿，包含预览、应用和取消字号调整。","features":[{"key":"text-size","title":"调整阅读字号","href":"#rules-text-size","states":[{"key":"large-preview","label":"标准改为大号","screen":"size-picker","href":"#state-text-size/large-preview"},{"key":"standard-preview","label":"大号改为标准","screen":"size-picker","href":"#state-text-size/standard-preview"},{"key":"applied","label":"大号正文","screen":"reader","href":"#state-text-size/applied"},{"key":"standard-body","label":"恢复标准后的正文","screen":"reader","href":"#state-text-size/standard-body"},{"key":"cancelled","label":"查看取消调整后的标准正文","screen":"reader","href":"#state-text-size/cancelled"},{"key":"large-unchanged","label":"再次打开设置","screen":"size-picker","href":"#state-text-size/large-unchanged"},{"key":"unchanged","label":"查看同字号","screen":"size-picker","href":"#state-text-size/unchanged","condition":"选中的字号与正文相同","result":"「应用」不可点，仍可改选或取消。"}],"reuses":[],"start":"reader"}],"counts":{"features":1,"screens":2,"states":7}}</script>
+</body>
+</html>

@@ -15,6 +15,8 @@ The skill was built for the ZYMIX team. This public edition removes the team's F
 
 Both editions use the skill name `box-prd-create`; install one of them.
 
+For an interactive, offline HTML deliverable, use the standalone [HTML PRD skill](skills/box-prd-html/). It includes a [working starter](skills/box-prd-html/assets/template.html) and a [reading-list example](skills/box-prd-html/examples/reading-list.html).
+
 ## What it solves
 
 Asking an AI to write an IM feature spec directly tends to go wrong in three ways: uncertain rules are written as if settled; only the happy path is covered, missing states such as blocked, deleted account, offline, multi-device, and group-vs-one-on-one differences; and industry conventions get mixed with the few calls the team really needs to make, so the decision-maker has to read everything to find them.

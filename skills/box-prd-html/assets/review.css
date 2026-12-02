@@ -1,0 +1,294 @@
+/* The review surface owns its palette. The product frame has its own cascade. */
+:root {
+  --review-canvas: #171b1c;
+  --review-paper: #1e2425;
+  --review-raised: #293132;
+  --review-line: #435052;
+  --review-ink: #f2f4ef;
+  --review-muted: #b7c4c1;
+  --review-link: #abe2cb;
+  --review-focus: #ffce7d;
+  --review-font: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: var(--review-canvas);
+}
+
+:where(.mast, .preview-head, .conditions, .doc-panel) {
+  color-scheme: dark;
+  color: var(--review-ink);
+  font: 1rem/1.55 var(--review-font);
+  overflow-wrap: anywhere;
+}
+
+:where(.mast, .preview-head, .conditions, .doc-panel),
+:where(.mast, .preview-head, .conditions, .doc-panel) * {
+  box-sizing: border-box;
+}
+
+.mast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+  padding: .875rem clamp(1rem, 3vw, 2.75rem);
+  border-block-end: 1px solid var(--review-line);
+}
+
+.mast-title { min-inline-size: 0; }
+.mast h1 { margin: 0; font-size: clamp(1.15rem, 2vw, 1.45rem); line-height: 1.25; }
+.mast p, .preview-head p { margin: .2rem 0 0; color: var(--review-muted); font-size: .875rem; }
+
+.workspace, .preview-panel, .doc-panel { min-inline-size: 0; }
+.doc-panel { container-type: inline-size; background: var(--review-paper); }
+.doc-panel, .preview-panel { padding: clamp(1rem, 2.6vw, 2.5rem); }
+.doc-panel > :where(.doc-nav, .doc-page) { max-inline-size: 65ch; margin-inline: auto; }
+.doc-page + .doc-page { margin-block-start: 2.5rem; }
+
+/* A plain document, including one opened with scripts disabled, scrolls normally. */
+html:not([data-prd-interactive]) :is(.preview-panel, .doc-nav, .pane-switch, .mast [data-pane]) {
+  display: none;
+}
+html:not([data-prd-interactive]) .doc-page[hidden] { display: block; }
+
+.preview-head, .doc-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  margin-block-end: 1.35rem;
+}
+.preview-head h2 { margin: 0; font-size: 1.05rem; line-height: 1.35; }
+.doc-nav {
+  justify-content: flex-start;
+  padding-block-end: 1rem;
+  border-block-end: 1px solid var(--review-line);
+}
+.doc-nav label, .conditions label { color: var(--review-muted); font-size: .875rem; }
+
+:where(.mast, .preview-head, .conditions, .doc-nav) :is(button, select) {
+  min-block-size: 2.5rem;
+  max-inline-size: 100%;
+  padding: .4rem .7rem;
+  border: 1px solid #72817e;
+  border-radius: .4rem;
+  background: var(--review-raised);
+  color: var(--review-ink);
+  font: inherit;
+  font-size: .9rem;
+  line-height: 1.3;
+}
+:where(.mast, .preview-head, .conditions, .doc-nav) :is(button, select):enabled { cursor: pointer; }
+:where(.mast, .preview-head, .conditions, .doc-nav) :is(button, select):enabled:hover {
+  border-color: var(--review-link);
+}
+:where(.mast, .preview-head, .conditions, .doc-panel) :focus-visible {
+  outline: 3px solid var(--review-focus);
+  outline-offset: 3px;
+}
+.pane-switch { display: flex; flex-wrap: wrap; gap: .35rem; }
+.mast [data-pane][aria-pressed="true"] {
+  background: var(--review-ink);
+  border-color: var(--review-ink);
+  color: var(--review-canvas);
+  font-weight: 650;
+}
+
+.preview-panel { container-type: inline-size; }
+.stage {
+  --phone-width: 390;
+  --phone-height: 844;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.1rem;
+  min-inline-size: 0;
+  padding: .35rem .3rem;
+}
+.phone {
+  position: relative;
+  isolation: isolate;
+  flex: 0 1 auto;
+  inline-size: min(100%, calc(var(--phone-width) * 1px));
+  min-inline-size: 0;
+  aspect-ratio: var(--phone-width) / var(--phone-height);
+  overflow: hidden;
+  border-radius: var(--phone-radius, 1.5rem);
+  background: white;
+  box-shadow: 0 0 0 1px #82908d, 0 0 0 4px #343d3e;
+  color-scheme: light;
+  color: #191c1c;
+  font-family: system-ui, sans-serif;
+}
+/* Keep the logical artboard dimensions when fitting a frame into a small column. */
+.phone > .screen {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  inline-size: calc(var(--phone-width) * 1px);
+  block-size: calc(var(--phone-height) * 1px);
+  overflow: auto;
+  transform: scale(var(--prd-frame-scale, 1));
+  transform-origin: top left;
+}
+.phone:dir(rtl) > .screen { transform-origin: top right; }
+.conditions {
+  flex: 0 0 8.75rem;
+  min-inline-size: 0;
+  padding: .8rem;
+  border: 1px solid var(--review-line);
+  border-radius: .55rem;
+  background: var(--review-paper);
+}
+.conditions :is(h2, h3, h4) { margin: 0 0 .5rem; font-size: .9rem; line-height: 1.4; }
+.conditions label { display: grid; gap: .25rem; }
+.conditions label + label { margin-block-start: .6rem; }
+.conditions select { inline-size: 100%; }
+.conditions p { margin: .45rem 0 0; color: var(--review-muted); font-size: .85rem; }
+
+.doc-page { scroll-margin-block: 1rem; }
+.doc-page [id] { scroll-margin-block: 1rem; }
+.doc-page h2 { margin: 0 0 .8rem; font-size: clamp(1.65rem, 2.9vw, 2.15rem); line-height: 1.17; }
+.doc-page h3 { margin: 1.6rem 0 .55rem; font-size: 1.15rem; line-height: 1.35; }
+.doc-page h4 { margin: 1.15rem 0 .45rem; font-size: 1rem; }
+.doc-page p { margin: .65rem 0; }
+.doc-page :is(ul, ol) { padding-inline-start: 1.35rem; }
+.doc-page li + li { margin-block-start: .3rem; }
+.doc-page a { color: var(--review-link); text-decoration-thickness: 1px; text-underline-offset: .16em; }
+.doc-page a:hover { text-decoration-thickness: 2px; }
+.doc-page a[aria-current="location"] { font-weight: 700; text-decoration-style: double; }
+.doc-page :is(img, svg, video) { max-inline-size: 100%; height: auto; }
+.doc-page figure { margin: 1rem 0; }
+.doc-page figcaption, :is(.mast, .doc-panel, .preview-head, .conditions) .review-caption {
+  color: var(--review-muted);
+  font-size: .9rem;
+}
+.doc-page pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.doc-page code { font: .92em ui-monospace, monospace; }
+.doc-page :is(blockquote, .source-note) {
+  margin: 1rem 0;
+  padding: .6rem .85rem;
+  border-inline-start: 3px solid #85b7a6;
+  background: var(--review-raised);
+}
+.doc-page .rule-list { margin: .75rem 0; }
+.doc-page .rule-list dt { margin-block-start: .65rem; font-weight: 650; }
+.doc-page .rule-list dd { margin: .1rem 0 .7rem; }
+.doc-page .status-list { margin-block: .6rem; }
+.doc-page ol.review-flow {
+  display: grid;
+  gap: 1.45rem;
+  padding: 0;
+  list-style-position: inside;
+}
+.doc-page ol.review-flow > li {
+  position: relative;
+  min-inline-size: 0;
+  margin: 0;
+  padding: .6rem .75rem;
+  border: 1px solid var(--review-line);
+  border-radius: .35rem;
+}
+.doc-page ol.review-flow > li::marker { color: var(--review-link); font-weight: 650; }
+.doc-page ol.review-flow > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(100% + .35rem);
+  inset-inline-start: calc(50% - .25rem);
+  inline-size: .5rem;
+  block-size: .5rem;
+  border-right: 2px solid var(--review-muted);
+  border-bottom: 2px solid var(--review-muted);
+  transform: rotate(45deg);
+}
+/* Two or three short steps can fit across one line. Longer flows stay vertical. */
+@container (min-width: 35rem) {
+  .doc-page ol.review-flow:has(> li:nth-child(-n+3):last-child) {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .doc-page ol.review-flow:has(> li:nth-child(-n+3):last-child) > li:not(:last-child)::after {
+    inset-block-start: calc(50% - .25rem);
+    inset-inline-start: calc(100% + .35rem);
+    transform: rotate(-45deg);
+  }
+  .doc-page ol.review-flow:dir(rtl):has(> li:nth-child(-n+3):last-child) > li:not(:last-child)::after {
+    transform: rotate(135deg);
+  }
+}
+.table-scroll { max-inline-size: 100%; overflow-x: auto; }
+.doc-page table { inline-size: 100%; border-collapse: collapse; font-size: .94rem; }
+.doc-page caption { text-align: start; font-weight: 650; }
+.doc-page :is(th, td) {
+  padding: .55rem .65rem;
+  border-block-end: 1px solid var(--review-line);
+  text-align: start;
+  vertical-align: top;
+}
+.doc-page thead th { background: var(--review-raised); }
+
+html[data-prd-interactive] :is(.doc-page[hidden], .phone > .screen[hidden], .conditions[hidden], .conditions [data-for][hidden]) {
+  display: none !important;
+}
+html[data-prd-interactive] .doc-page { margin-block-start: 0; }
+
+@container (max-width: 29rem) {
+  .stage { flex-direction: column; align-items: center; gap: .85rem; }
+  .conditions { flex: none; inline-size: min(100%, calc(var(--phone-width) * 1px)); }
+}
+
+@media (max-width: 55.999rem) {
+  html[data-review-pane="spec"] .preview-panel,
+  html[data-review-pane="prototype"] .doc-panel { display: none; }
+  .mast { gap: .65rem; }
+}
+
+@media (min-width: 56rem) {
+  .mast :is(.pane-switch, [data-pane]) { display: none; }
+  html[data-prd-interactive] .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 45%) minmax(0, 1fr);
+  }
+  .preview-panel { border-inline-end: 1px solid var(--review-line); }
+}
+
+@media (min-height: 30rem) {
+  html[data-prd-interactive] body {
+    display: flex;
+    flex-direction: column;
+    block-size: 100vh;
+    block-size: 100dvh;
+    overflow: hidden;
+  }
+  html[data-prd-interactive] .workspace { display: grid; flex: 1; min-block-size: 0; }
+  html[data-prd-interactive] :is(.preview-panel, .doc-panel) { min-block-size: 0; overflow-y: auto; }
+}
+
+@media (min-width: 56rem) and (min-height: 30rem) {
+  .phone {
+    max-inline-size: min(100%, max(15rem, calc(var(--prd-fit-height, calc(100dvh - 13rem)) * var(--phone-width) / var(--phone-height))));
+  }
+}
+
+@media print {
+  html[data-prd-interactive] body, html[data-prd-interactive] .workspace, .doc-panel {
+    display: block !important;
+    block-size: auto !important;
+    overflow: visible !important;
+  }
+  body, .mast, .doc-panel, .doc-page :is(thead th, blockquote, .source-note) {
+    background: white;
+    color: black;
+  }
+  .mast { padding: 0 0 1rem; }
+  .preview-panel, .mast :is(.pane-switch, [data-pane]), .doc-nav { display: none !important; }
+  html[data-prd-interactive] .doc-page[hidden], .doc-page { display: block !important; }
+  .doc-panel { padding: 1rem 0; }
+  .doc-panel > .doc-page { max-inline-size: none; margin-block: 0 2rem; }
+  .doc-page a, .doc-page .review-caption { color: inherit; }
+}

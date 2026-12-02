@@ -1,0 +1,1280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="prd-version" content="1.0.0">
+  <meta name="changelog" content="1.0.0 初稿，包含选择清单、新建与取消、名称校验、离线重试和收藏结果。">
+  <title>把文章收藏到阅读清单 · 交互需求文档</title>
+  <style data-prd-shell>
+/* The review surface owns its palette. The product frame has its own cascade. */
+:root {
+  --review-canvas: #171b1c;
+  --review-paper: #1e2425;
+  --review-raised: #293132;
+  --review-line: #435052;
+  --review-ink: #f2f4ef;
+  --review-muted: #b7c4c1;
+  --review-link: #abe2cb;
+  --review-focus: #ffce7d;
+  --review-font: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: var(--review-canvas);
+}
+
+:where(.mast, .preview-head, .conditions, .doc-panel) {
+  color-scheme: dark;
+  color: var(--review-ink);
+  font: 1rem/1.55 var(--review-font);
+  overflow-wrap: anywhere;
+}
+
+:where(.mast, .preview-head, .conditions, .doc-panel),
+:where(.mast, .preview-head, .conditions, .doc-panel) * {
+  box-sizing: border-box;
+}
+
+.mast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+  padding: .875rem clamp(1rem, 3vw, 2.75rem);
+  border-block-end: 1px solid var(--review-line);
+}
+
+.mast-title { min-inline-size: 0; }
+.mast h1 { margin: 0; font-size: clamp(1.15rem, 2vw, 1.45rem); line-height: 1.25; }
+.mast p, .preview-head p { margin: .2rem 0 0; color: var(--review-muted); font-size: .875rem; }
+
+.workspace, .preview-panel, .doc-panel { min-inline-size: 0; }
+.doc-panel { container-type: inline-size; background: var(--review-paper); }
+.doc-panel, .preview-panel { padding: clamp(1rem, 2.6vw, 2.5rem); }
+.doc-panel > :where(.doc-nav, .doc-page) { max-inline-size: 65ch; margin-inline: auto; }
+.doc-page + .doc-page { margin-block-start: 2.5rem; }
+
+/* A plain document, including one opened with scripts disabled, scrolls normally. */
+html:not([data-prd-interactive]) :is(.preview-panel, .doc-nav, .pane-switch, .mast [data-pane]) {
+  display: none;
+}
+html:not([data-prd-interactive]) .doc-page[hidden] { display: block; }
+
+.preview-head, .doc-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  margin-block-end: 1.35rem;
+}
+.preview-head h2 { margin: 0; font-size: 1.05rem; line-height: 1.35; }
+.doc-nav {
+  justify-content: flex-start;
+  padding-block-end: 1rem;
+  border-block-end: 1px solid var(--review-line);
+}
+.doc-nav label, .conditions label { color: var(--review-muted); font-size: .875rem; }
+
+:where(.mast, .preview-head, .conditions, .doc-nav) :is(button, select) {
+  min-block-size: 2.5rem;
+  max-inline-size: 100%;
+  padding: .4rem .7rem;
+  border: 1px solid #72817e;
+  border-radius: .4rem;
+  background: var(--review-raised);
+  color: var(--review-ink);
+  font: inherit;
+  font-size: .9rem;
+  line-height: 1.3;
+}
+:where(.mast, .preview-head, .conditions, .doc-nav) :is(button, select):enabled { cursor: pointer; }
+:where(.mast, .preview-head, .conditions, .doc-nav) :is(button, select):enabled:hover {
+  border-color: var(--review-link);
+}
+:where(.mast, .preview-head, .conditions, .doc-panel) :focus-visible {
+  outline: 3px solid var(--review-focus);
+  outline-offset: 3px;
+}
+.pane-switch { display: flex; flex-wrap: wrap; gap: .35rem; }
+.mast [data-pane][aria-pressed="true"] {
+  background: var(--review-ink);
+  border-color: var(--review-ink);
+  color: var(--review-canvas);
+  font-weight: 650;
+}
+
+.preview-panel { container-type: inline-size; }
+.stage {
+  --phone-width: 390;
+  --phone-height: 844;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.1rem;
+  min-inline-size: 0;
+  padding: .35rem .3rem;
+}
+.phone {
+  position: relative;
+  isolation: isolate;
+  flex: 0 1 auto;
+  inline-size: min(100%, calc(var(--phone-width) * 1px));
+  min-inline-size: 0;
+  aspect-ratio: var(--phone-width) / var(--phone-height);
+  overflow: hidden;
+  border-radius: var(--phone-radius, 1.5rem);
+  background: white;
+  box-shadow: 0 0 0 1px #82908d, 0 0 0 4px #343d3e;
+  color-scheme: light;
+  color: #191c1c;
+  font-family: system-ui, sans-serif;
+}
+/* Keep the logical artboard dimensions when fitting a frame into a small column. */
+.phone > .screen {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  inline-size: calc(var(--phone-width) * 1px);
+  block-size: calc(var(--phone-height) * 1px);
+  overflow: auto;
+  transform: scale(var(--prd-frame-scale, 1));
+  transform-origin: top left;
+}
+.phone:dir(rtl) > .screen { transform-origin: top right; }
+.conditions {
+  flex: 0 0 8.75rem;
+  min-inline-size: 0;
+  padding: .8rem;
+  border: 1px solid var(--review-line);
+  border-radius: .55rem;
+  background: var(--review-paper);
+}
+.conditions :is(h2, h3, h4) { margin: 0 0 .5rem; font-size: .9rem; line-height: 1.4; }
+.conditions label { display: grid; gap: .25rem; }
+.conditions label + label { margin-block-start: .6rem; }
+.conditions select { inline-size: 100%; }
+.conditions p { margin: .45rem 0 0; color: var(--review-muted); font-size: .85rem; }
+
+.doc-page { scroll-margin-block: 1rem; }
+.doc-page [id] { scroll-margin-block: 1rem; }
+.doc-page h2 { margin: 0 0 .8rem; font-size: clamp(1.65rem, 2.9vw, 2.15rem); line-height: 1.17; }
+.doc-page h3 { margin: 1.6rem 0 .55rem; font-size: 1.15rem; line-height: 1.35; }
+.doc-page h4 { margin: 1.15rem 0 .45rem; font-size: 1rem; }
+.doc-page p { margin: .65rem 0; }
+.doc-page :is(ul, ol) { padding-inline-start: 1.35rem; }
+.doc-page li + li { margin-block-start: .3rem; }
+.doc-page a { color: var(--review-link); text-decoration-thickness: 1px; text-underline-offset: .16em; }
+.doc-page a:hover { text-decoration-thickness: 2px; }
+.doc-page a[aria-current="location"] { font-weight: 700; text-decoration-style: double; }
+.doc-page :is(img, svg, video) { max-inline-size: 100%; height: auto; }
+.doc-page figure { margin: 1rem 0; }
+.doc-page figcaption, :is(.mast, .doc-panel, .preview-head, .conditions) .review-caption {
+  color: var(--review-muted);
+  font-size: .9rem;
+}
+.doc-page pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.doc-page code { font: .92em ui-monospace, monospace; }
+.doc-page :is(blockquote, .source-note) {
+  margin: 1rem 0;
+  padding: .6rem .85rem;
+  border-inline-start: 3px solid #85b7a6;
+  background: var(--review-raised);
+}
+.doc-page .rule-list { margin: .75rem 0; }
+.doc-page .rule-list dt { margin-block-start: .65rem; font-weight: 650; }
+.doc-page .rule-list dd { margin: .1rem 0 .7rem; }
+.doc-page .status-list { margin-block: .6rem; }
+.doc-page ol.review-flow {
+  display: grid;
+  gap: 1.45rem;
+  padding: 0;
+  list-style-position: inside;
+}
+.doc-page ol.review-flow > li {
+  position: relative;
+  min-inline-size: 0;
+  margin: 0;
+  padding: .6rem .75rem;
+  border: 1px solid var(--review-line);
+  border-radius: .35rem;
+}
+.doc-page ol.review-flow > li::marker { color: var(--review-link); font-weight: 650; }
+.doc-page ol.review-flow > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(100% + .35rem);
+  inset-inline-start: calc(50% - .25rem);
+  inline-size: .5rem;
+  block-size: .5rem;
+  border-right: 2px solid var(--review-muted);
+  border-bottom: 2px solid var(--review-muted);
+  transform: rotate(45deg);
+}
+/* Two or three short steps can fit across one line. Longer flows stay vertical. */
+@container (min-width: 35rem) {
+  .doc-page ol.review-flow:has(> li:nth-child(-n+3):last-child) {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .doc-page ol.review-flow:has(> li:nth-child(-n+3):last-child) > li:not(:last-child)::after {
+    inset-block-start: calc(50% - .25rem);
+    inset-inline-start: calc(100% + .35rem);
+    transform: rotate(-45deg);
+  }
+  .doc-page ol.review-flow:dir(rtl):has(> li:nth-child(-n+3):last-child) > li:not(:last-child)::after {
+    transform: rotate(135deg);
+  }
+}
+.table-scroll { max-inline-size: 100%; overflow-x: auto; }
+.doc-page table { inline-size: 100%; border-collapse: collapse; font-size: .94rem; }
+.doc-page caption { text-align: start; font-weight: 650; }
+.doc-page :is(th, td) {
+  padding: .55rem .65rem;
+  border-block-end: 1px solid var(--review-line);
+  text-align: start;
+  vertical-align: top;
+}
+.doc-page thead th { background: var(--review-raised); }
+
+html[data-prd-interactive] :is(.doc-page[hidden], .phone > .screen[hidden], .conditions[hidden], .conditions [data-for][hidden]) {
+  display: none !important;
+}
+html[data-prd-interactive] .doc-page { margin-block-start: 0; }
+
+@container (max-width: 29rem) {
+  .stage { flex-direction: column; align-items: center; gap: .85rem; }
+  .conditions { flex: none; inline-size: min(100%, calc(var(--phone-width) * 1px)); }
+}
+
+@media (max-width: 55.999rem) {
+  html[data-review-pane="spec"] .preview-panel,
+  html[data-review-pane="prototype"] .doc-panel { display: none; }
+  .mast { gap: .65rem; }
+}
+
+@media (min-width: 56rem) {
+  .mast :is(.pane-switch, [data-pane]) { display: none; }
+  html[data-prd-interactive] .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 45%) minmax(0, 1fr);
+  }
+  .preview-panel { border-inline-end: 1px solid var(--review-line); }
+}
+
+@media (min-height: 30rem) {
+  html[data-prd-interactive] body {
+    display: flex;
+    flex-direction: column;
+    block-size: 100vh;
+    block-size: 100dvh;
+    overflow: hidden;
+  }
+  html[data-prd-interactive] .workspace { display: grid; flex: 1; min-block-size: 0; }
+  html[data-prd-interactive] :is(.preview-panel, .doc-panel) { min-block-size: 0; overflow-y: auto; }
+}
+
+@media (min-width: 56rem) and (min-height: 30rem) {
+  .phone {
+    max-inline-size: min(100%, max(15rem, calc(var(--prd-fit-height, calc(100dvh - 13rem)) * var(--phone-width) / var(--phone-height))));
+  }
+}
+
+@media print {
+  html[data-prd-interactive] body, html[data-prd-interactive] .workspace, .doc-panel {
+    display: block !important;
+    block-size: auto !important;
+    overflow: visible !important;
+  }
+  body, .mast, .doc-panel, .doc-page :is(thead th, blockquote, .source-note) {
+    background: white;
+    color: black;
+  }
+  .mast { padding: 0 0 1rem; }
+  .preview-panel, .mast :is(.pane-switch, [data-pane]), .doc-nav { display: none !important; }
+  html[data-prd-interactive] .doc-page[hidden], .doc-page { display: block !important; }
+  .doc-panel { padding: 1rem 0; }
+  .doc-panel > .doc-page { max-inline-size: none; margin-block: 0 2rem; }
+  .doc-page a, .doc-page .review-caption { color: inherit; }
+}
+</style>
+  <style>
+    .phone .rl-view {
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+      color: #202b27;
+      background: #fafaf5;
+      font-family: system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+    }
+    .rl-view *, .rl-view *::before, .rl-view *::after { box-sizing: border-box; }
+    .rl-view :where(button, input) { font: inherit; }
+    .rl-view button { cursor: pointer; }
+    .rl-view :focus-visible { outline: 3px solid #2e6792; outline-offset: 3px; }
+    .rl-view :is(h3, h4, p, ul) { margin: 0; }
+    .rl-header {
+      display: grid;
+      grid-template-columns: minmax(52px, 1fr) auto minmax(52px, 1fr);
+      align-items: center;
+      min-height: 60px;
+      padding: 5px 16px;
+      border-bottom: 1px solid #dfe3d8;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 650;
+    }
+    .rl-header > span { grid-column: 2; }
+    .rl-back {
+      display: inline-flex;
+      align-items: center;
+      justify-self: start;
+      gap: 3px;
+      min-height: 44px;
+      padding: 4px 3px;
+      border: 0;
+      color: #275b49;
+      background: transparent;
+    }
+    .rl-back::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      margin-right: 2px;
+      border: solid currentColor;
+      border-width: 0 0 1.8px 1.8px;
+      transform: rotate(45deg);
+    }
+    .rl-body { flex: 1; padding: 23px 21px; }
+    .rl-body h3, .rl-editor label {
+      color: #21332a;
+      font-size: 22px;
+      font-weight: 670;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+    .rl-meta { color: #57645a; font-size: 13px; }
+    .rl-article-art {
+      display: block;
+      width: 100%;
+      height: auto;
+      margin: 0 0 20px;
+      border-radius: 8px;
+      background: #e8edde;
+    }
+    .rl-body h3.rl-article-title {
+      margin: 6px 0 16px;
+      font-family: ui-serif, serif;
+      font-size: 29px;
+      font-weight: 650;
+    }
+    .rl-paragraph { font-size: 16px; line-height: 1.86; }
+    .rl-paragraph + .rl-paragraph { margin-top: 11px; }
+    .rl-footer { margin-top: auto; padding: 10px 21px 22px; }
+    .rl-primary, .rl-secondary, .rl-create-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      width: 100%;
+      min-height: 48px;
+      padding: 8px 15px;
+      border-radius: 10px;
+      font-weight: 620;
+    }
+    .rl-primary { border: 1px solid #285947; color: #fff; background: #285947; }
+    .rl-secondary, .rl-create-button { border: 1px solid #bbcabb; color: #285947; background: #fafaf5; }
+    .rl-secondary { margin-top: 10px; }
+    .rl-primary svg { width: 18px; height: 18px; }
+    .rl-context { margin-bottom: 24px; }
+    .rl-context .rl-article-ref { margin-top: 3px; font-weight: 620; overflow-wrap: anywhere; }
+    .rl-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .rl-fieldset legend, .rl-list-heading {
+      padding: 0;
+      color: #425547;
+      font-size: 14px;
+      font-weight: 620;
+    }
+    .rl-options { margin: 8px 0 14px; border-top: 1px solid #dfe3d8; }
+    .rl-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 69px;
+      padding: 9px 3px;
+      border-bottom: 1px solid #dfe3d8;
+      cursor: pointer;
+    }
+    .rl-option strong, .rl-option small, .rl-result-list strong, .rl-result-list small { display: block; }
+    .rl-option strong, .rl-result-list strong { font-size: 16px; font-weight: 620; overflow-wrap: anywhere; }
+    .rl-option small, .rl-result-list small { margin-top: 2px; color: #59675b; font-size: 13px; }
+    .rl-option input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0 4px; accent-color: #285947; }
+    .rl-plus { font-size: 21px; font-weight: 400; line-height: 1; }
+    .rl-inline-status, .rl-error-msg { margin-top: 12px !important; overflow-wrap: anywhere; font-size: 14px; }
+    .rl-inline-status { color: #275642; }
+    .rl-error-msg { color: #a12f20; }
+    .rl-editor { display: flex; flex: 1; flex-direction: column; }
+    .rl-editor label { display: block; margin-bottom: 13px; font-size: 18px; }
+    .rl-editor input {
+      width: 100%;
+      min-height: 49px;
+      padding: 10px 12px;
+      border: 1px solid #929f91;
+      border-radius: 8px;
+      color: #233428;
+      background: #fff;
+    }
+    .rl-editor input[aria-invalid="true"] { border: 2px solid #a12f20; }
+    .rl-failure-mark, .rl-success-mark {
+      display: inline-grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      margin: 7px 0 14px;
+      border-radius: 50%;
+      color: #754f21;
+      background: #f4e7cf;
+    }
+    .rl-success-mark { color: #275c45; background: #e1ece0; }
+    .rl-failure-mark svg, .rl-success-mark svg { width: 22px; height: 22px; }
+    .rl-failure p { margin-top: 10px; overflow-wrap: anywhere; }
+    .rl-result-heading { margin-bottom: 20px; }
+    .rl-result-heading .rl-meta { margin-top: 4px; }
+    .rl-result-list { margin-top: 7px !important; padding: 0; list-style: none; }
+    .rl-result-list li { padding: 12px 0; border-top: 1px solid #dfe3d8; }
+    .rl-result-message { margin-bottom: 16px !important; color: #285947; font-weight: 620; }
+    .rl-view [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="mast">
+    <div class="mast-title">
+      <h1>把文章收藏到阅读清单</h1>
+      <p>交互需求文档</p>
+    </div>
+    <div class="pane-switch" role="group" aria-label="切换面板">
+      <button type="button" data-pane="prototype">原型</button>
+      <button type="button" data-pane="spec">规格</button>
+    </div>
+  </header>
+  <div class="workspace">
+    <aside class="preview-panel" aria-label="交互原型">
+      <div class="preview-head">
+        <h2>手机原型</h2>
+        <button type="button" data-reset>重置</button>
+      </div>
+      <div class="stage">
+        <div class="phone">
+          <section class="screen" data-screen="article" data-feature="collect" aria-label="文章正文">
+            <div class="rl-view">
+              <div class="rl-header"><span>阅读</span></div>
+              <div class="rl-body">
+                <svg class="rl-article-art" viewBox="0 0 340 120" role="img" aria-label="树荫下的河道弯向菜场，岸上有一顶条纹雨棚">
+                  <rect width="340" height="120" fill="#e6ead8"/>
+                  <path d="M-20 103C38 128 74 62 133 65c52 2 71 42 123 18 35-16 60-45 103-38" fill="none" stroke="#a3c8c0" stroke-width="53"/>
+                  <path d="M-12 79c54 22 88-43 148-38 50 4 73 37 111 17 37-20 67-45 107-35" fill="none" stroke="#fff6da" stroke-width="10"/>
+                  <path d="m109 34 13-3 9 55-13 3z" fill="#b19875"/>
+                  <path d="m115 28 12 65m-17-64 12 65" fill="none" stroke="#745f47" stroke-width="2"/>
+                  <g fill="#99ae85">
+                    <circle cx="21" cy="32" r="19"/><circle cx="42" cy="23" r="15"/><circle cx="290" cy="103" r="22"/><circle cx="312" cy="110" r="15"/>
+                  </g>
+                  <g fill="#678c72">
+                    <circle cx="16" cy="27" r="12"/><circle cx="48" cy="19" r="9"/><circle cx="282" cy="100" r="13"/>
+                  </g>
+                  <path d="m193 20 5 24 42-9-5-24z" fill="#b7a889"/>
+                  <path d="m188 19 47-10 6 13-51 11z" fill="#b6694c"/>
+                  <path d="m197 18 6 12m6-15 6 12m6-14 6 12" fill="none" stroke="#f6dec3" stroke-width="6"/>
+                  <path d="m200 39 36-8" fill="none" stroke="#6c5848" stroke-width="2"/>
+                  <g fill="none" stroke="#d8ebe3" stroke-width="2" stroke-linecap="round">
+                    <path d="m41 100 17-9m83-25 15 3m89 16 18-8m31-18 12-6"/>
+                  </g>
+                </svg>
+                <p class="rl-meta">散步手记 · 3 分钟阅读</p>
+                <h3 class="rl-article-title">沿河走到周末菜场</h3>
+                <p class="rl-paragraph">平常去菜场，我总沿着大路走。今天拎着空篮子绕到河边，才发现桥洞另一头也有一条路。</p>
+                <p class="rl-paragraph">路尽头是一顶条纹雨棚。卖青豆的人正把一小碗豆子倒回竹筐，招呼我过去躲太阳。</p>
+              </div>
+              <div class="rl-footer">
+                <button class="rl-primary" type="button" id="rl-collect">
+                  <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 3h10v14l-5-3-5 3z" stroke-linejoin="round"/></svg>
+                  <span id="rl-collect-label">收藏到清单</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="screen" data-screen="list-picker" data-feature="collect" aria-label="选择清单" hidden>
+            <div class="rl-view">
+              <div class="rl-header">
+                <button class="rl-back" type="button" id="rl-leave-picker" aria-label="返回文章">返回</button>
+                <span>选择清单</span>
+              </div>
+              <div class="rl-body">
+                <div class="rl-context">
+                  <p class="rl-meta">待收藏的文章</p>
+                  <p class="rl-article-ref">沿河走到周末菜场</p>
+                </div>
+                <fieldset class="rl-fieldset">
+                  <legend>我的清单</legend>
+                  <div class="rl-options" id="rl-options"></div>
+                </fieldset>
+                <button class="rl-create-button" type="button" id="rl-open-editor"><span class="rl-plus" aria-hidden="true">＋</span>新建清单</button>
+                <p class="rl-inline-status" id="rl-created-notice" role="status" hidden></p>
+              </div>
+              <div class="rl-footer"><button class="rl-primary" type="button" id="rl-save">确认收藏</button></div>
+            </div>
+          </section>
+
+          <section class="screen" data-screen="list-editor" data-feature="new-list" aria-label="新建清单" hidden>
+            <div class="rl-view">
+              <div class="rl-header">
+                <button class="rl-back" type="button" id="rl-cancel-editor">取消</button>
+                <span>新建清单</span>
+              </div>
+              <form class="rl-editor" id="rl-form" novalidate>
+                <div class="rl-body">
+                  <label for="rl-name">清单名称</label>
+                  <input id="rl-name" name="list-name" type="text" autocomplete="off" placeholder="例如，路上拾记" aria-describedby="rl-name-error">
+                  <p class="rl-error-msg" id="rl-name-error" aria-live="polite" hidden></p>
+                </div>
+                <div class="rl-footer"><button class="rl-primary" type="submit">创建清单</button></div>
+              </form>
+            </div>
+          </section>
+
+          <section class="screen" data-screen="save-error" data-feature="collect" aria-label="收藏未完成" hidden>
+            <div class="rl-view">
+              <div class="rl-header"><span>收藏文章</span></div>
+              <div class="rl-body rl-failure">
+                <div class="rl-failure-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v9m0 4v.3"/><circle cx="12" cy="12" r="10"/></svg></div>
+                <h3>收藏未完成</h3>
+                <p id="rl-failure-detail"></p>
+                <p class="rl-meta" id="rl-network-status" role="status"></p>
+              </div>
+              <div class="rl-footer">
+                <button class="rl-primary" type="button" id="rl-retry">重试收藏</button>
+                <button class="rl-secondary" type="button" id="rl-back-picker">返回选择清单</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="screen" data-screen="saved-list" data-feature="collect" aria-label="收藏后的清单" hidden>
+            <div class="rl-view">
+              <div class="rl-header"><span>阅读清单</span></div>
+              <div class="rl-body">
+                <div class="rl-success-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12 5 5 10-10"/></svg></div>
+                <p class="rl-result-message" role="status">文章已收藏</p>
+                <div class="rl-result-heading">
+                  <h3 id="rl-result-title"></h3>
+                  <p class="rl-meta" id="rl-result-count"></p>
+                </div>
+                <h4 class="rl-list-heading">清单里的文章</h4>
+                <ul class="rl-result-list" id="rl-result-articles"></ul>
+              </div>
+              <div class="rl-footer"><button class="rl-secondary" type="button" id="rl-back-article">返回正在阅读的文章</button></div>
+            </div>
+          </section>
+        </div>
+        <aside class="conditions" data-anno aria-label="原型旁注与条件">
+          <div class="review-caption" data-for="list-picker" aria-live="polite">
+            <h3 id="rl-flow-title">从文章收藏</h3>
+            <p id="rl-flow-difference">首次进入时，预选第一份清单。</p>
+          </div>
+          <label data-for="list-picker save-error">
+            网络状态
+            <select data-condition="network">
+              <option value="online" selected>在线</option>
+              <option value="offline">离线</option>
+            </select>
+          </label>
+        </aside>
+      </div>
+    </aside>
+    <main class="doc-panel">
+      <nav class="doc-nav" aria-label="规格导航">
+        <label for="rl-feature">查看规格</label>
+        <select id="rl-feature" data-feature-select>
+          <option value="overview">需求概览</option>
+          <option value="collect">收藏文章</option>
+          <option value="new-list">新建清单</option>
+        </select>
+      </nav>
+      <article class="doc-page" id="overview">
+        <h2>需求概览</h2>
+        <h3>目的</h3>
+        <p>读到想再看的文章时，读者可以把它放进已有的阅读清单，也可以当场建一份清单。收藏完成后，读者能在目标清单中找到这篇文章。</p>
+        <h3>功能清单</h3>
+        <ul>
+          <li><a href="#rules-collect">收藏文章</a>负责选择清单、确认收藏、失败重试和查看结果。</li>
+          <li><a href="#rules-new-list">新建清单</a>负责填写名称、校验和返回原来的选择页。</li>
+        </ul>
+        <h3>主流程</h3>
+        <ol class="review-flow">
+          <li>打开《沿河走到周末菜场》，点「收藏到清单」。</li>
+          <li>在「选择清单」中选择想放入的清单。首次进入时预选「周末慢读」。</li>
+          <li>点「确认收藏」，看到目标清单、新加入的文章和更新后的篇数。</li>
+        </ol>
+        <h3>分流</h3>
+        <ul>
+          <li>没有合适的清单时点「新建清单」。创建成功后，回到<a href="#state-collect/created">已经选中新清单的选择页</a>。</li>
+          <li>在新建页点「取消」，回到<a href="#state-collect/returned">保留原来选择的清单页</a>。</li>
+          <li>收藏时网络断开，读者会看到<a href="#state-collect/offline">收藏未完成</a>。网络恢复后点「重试收藏」即可完成。</li>
+        </ul>
+        <p class="source-note">本文的文章、清单、插画和界面均为原创示例。设计视口为 390 × 844。</p>
+      </article>
+      <article class="doc-page" id="rules-collect" data-start="article">
+        <h2>收藏文章</h2>
+        <p>入口位于文章下方。读者确认收藏前，可以切换清单、创建清单或返回文章。</p>
+        <h3>选择与保存</h3>
+        <dl class="rule-list">
+          <div><dt>选择清单</dt><dd>顶部显示待收藏文章名。每行显示清单名和篇数，一次选中一项。</dd></div>
+          <div><dt>确认收藏</dt><dd>在线时，把文章放到所选清单顶部并更新篇数。返回文章后，入口变为「查看已收藏的清单」。</dd></div>
+          <div><dt>返回文章</dt><dd>在选择页点左上角「返回」，本次收藏结束，文章仍停在原文。</dd></div>
+          <div><dt>重试</dt><dd>失败时保留文章和目标清单。恢复网络后点「重试收藏」进入结果页，清单中只保留一条该文章。</dd></div>
+        </dl>
+        <h3>同一选择页的三个入口</h3>
+        <ul class="status-list">
+          <li><a href="#state-collect/choose" data-state-screen="list-picker">从文章进入</a>，首次预选「周末慢读」。</li>
+          <li><a id="state-collect/created" href="#state-collect/created" data-state-screen="list-picker">新建成功后返回</a>，预选刚建的清单，篇数为零。继续点「确认收藏」才会加入文章。</li>
+          <li><a href="#state-collect/returned" data-state-screen="list-picker">取消新建后返回</a>，仍选中进入新建页之前的清单。此处演示先选「街角笔记」再取消新建。</li>
+        </ul>
+        <h3>异常与恢复</h3>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">发生条件</th><th scope="col">读者看到的结果</th><th scope="col">查看状态</th></tr></thead>
+            <tbody>
+              <tr data-exception><td>点「确认收藏」时离线</td><td><span data-feedback>网络未连接，请联网后重试。</span><br>失败页保留目标清单。篇数保持原值，可以重试或返回选择清单。</td><td><a href="#state-collect/offline" data-state-screen="save-error">查看离线失败</a></td></tr>
+              <tr data-exception><td>点「重试收藏」时仍然离线</td><td><span data-feedback>网络仍未连接，请联网后再试。</span><br>停留在失败页。把网络切换到在线后可以再次重试。</td><td><a href="#state-collect/retry-offline" data-state-screen="save-error">查看再次失败</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>结果</h3>
+        <p><a href="#state-collect/saved" data-state-screen="saved-list">查看收藏后的清单</a>。顶部显示清单名与总篇数，新收藏的文章排在第一项。点「返回正在阅读的文章」回到原文。</p>
+      </article>
+      <article class="doc-page" id="rules-new-list" data-start="list-editor">
+        <h2>新建清单</h2>
+        <p>在「选择清单」点「新建清单」后，原文章和已选清单随本次操作保留。</p>
+        <h3>填写与返回</h3>
+        <ol>
+          <li>打开<a href="#state-new-list/draft" data-state-screen="list-editor">空白的新建页</a>，输入清单名称。</li>
+          <li>点「创建清单」。去掉名称首尾的空白后，检查名称是否为空，以及是否与已有名称完全相同。</li>
+          <li>通过校验后，在已有清单下方加入新清单，返回<a href="#state-collect/created" data-reuse-flow="collect">收藏文章的选择清单页</a>并选中新项。</li>
+        </ol>
+        <p>点「取消」时丢弃输入的名称，沿原入口返回，保留此前所选清单和待收藏文章。再次点「新建清单」时输入框为空。</p>
+        <h3>名称校验</h3>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">发生条件</th><th scope="col">读者看到的结果</th><th scope="col">查看状态</th></tr></thead>
+            <tbody>
+              <tr data-exception><td>提交空名称或仅含空白的名称</td><td><span data-feedback>请填写清单名称。</span><br>提示显示在输入框下方。输入名称后可以再次创建。</td><td><a href="#state-new-list/empty" data-state-screen="list-editor">查看名称为空</a></td></tr>
+              <tr data-exception><td>提交与已有清单相同的名称</td><td><span data-feedback>这个名称已经用过了，换一个试试。</span><br>保留输入内容，改名后可以再次创建。</td><td><a href="#state-new-list/duplicate" data-state-screen="list-editor">查看名称重复</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </main>
+  </div>
+  <script data-prd-runtime>
+/* Load this as a classic script. Product behavior can subscribe before initialization. */
+(() => {
+  "use strict";
+
+  const root = document.documentElement;
+  const pages = new Map();
+  const screens = new Map();
+  const states = new Map();
+  let featurePages = [];
+  let phone, conditions, featureSelect, firstPage, firstScreen, active;
+  let initializing = true;
+
+  function slug(page) {
+    return page.id.startsWith("rules-") ? page.id.slice(6) : "";
+  }
+
+  function startScreen(page) {
+    return screens.get(page.dataset.start) ||
+      [...screens.values()].find(screen => screen.dataset.feature === slug(page)) || firstScreen;
+  }
+
+  function pageFor(screen) {
+    return pages.get("rules-" + screen.dataset.feature) || firstPage;
+  }
+
+  function forPage(page) {
+    const source = page.id === "overview" && !page.dataset.start ? firstPage : page;
+    return { page, screen: startScreen(source), state: null, pane: "spec" };
+  }
+
+  function forScreen(screen, state = null) {
+    return { page: pageFor(screen), screen, state, pane: "prototype" };
+  }
+
+  function decode(value) {
+    try { return decodeURIComponent(value); }
+    catch { return value; }
+  }
+
+  function fromHash(hash) {
+    const id = decode(hash.replace(/^#/, ""));
+    if (!id) return forPage(pages.get("overview") || firstPage);
+    if (pages.has(id)) return forPage(pages.get(id));
+    if (states.has(id)) return { ...states.get(id) };
+
+    const target = document.getElementById(id);
+    if (target) {
+      const screen = target.closest(".phone > [data-screen]");
+      if (screen && screens.has(screen.dataset.screen)) return { ...forScreen(screen), target };
+      const page = target.closest(".doc-page");
+      if (page && pages.has(page.id)) {
+        const view = active && active.page === page ? { ...active } : forPage(page);
+        return { ...view, pane: "spec", target };
+      }
+      const panel = target.closest(".preview-panel, .doc-panel");
+      if (panel) {
+        const view = active || forPage(pages.get("overview") || firstPage);
+        return { ...view, pane: panel.matches(".doc-panel") ? "spec" : "prototype", target };
+      }
+    }
+
+    // Existing numbered links address features in document order, starting at one.
+    const params = new URLSearchParams(hash.replace(/^#/, ""));
+    const docNumber = /^doc(\d+)$/.exec(id);
+    const index = docNumber ? Number(docNumber[1]) : Number(params.get("p")) - 1;
+    const page = featurePages[index];
+    if (page) {
+      const branch = states.get("state-" + slug(page) + "/" + params.get("b"));
+      return branch ? { ...branch } : forPage(page);
+    }
+    return null;
+  }
+
+  function condition(key) {
+    if (!conditions) return undefined;
+    const fields = [...conditions.querySelectorAll("[data-condition]")]
+      .filter(field => field.dataset.condition === key);
+    const current = fields.find(field => !field.closest("[data-for][hidden]")) || fields[0];
+    return current?.value;
+  }
+
+  function filterConditions(screen) {
+    if (!conditions) return;
+    for (const item of conditions.querySelectorAll("[data-for]")) {
+      const names = item.dataset.for.trim().split(/\s+/);
+      item.hidden = !names.includes(screen) && !names.includes("*");
+    }
+    const entries = [...conditions.querySelectorAll("[data-for], [data-condition]")];
+    conditions.hidden = !entries.some(item => !item.closest("[data-for][hidden]"));
+  }
+
+  function sizeFrame() {
+    if (!phone.offsetWidth) return;
+    const panel = phone.closest(".preview-panel");
+    const top = phone.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
+    phone.style.setProperty("--prd-fit-height", Math.max(0, panel.clientHeight - top - 16) + "px");
+    const logical = Number(getComputedStyle(phone).getPropertyValue("--phone-width")) || 390;
+    phone.style.setProperty("--prd-frame-scale", String(phone.getBoundingClientRect().width / logical));
+    if (!conditions || conditions.parentElement !== phone.parentElement) return;
+    const stacked = getComputedStyle(phone.parentElement).flexDirection === "column";
+    // Keep keyboard and reading order aligned when the condition controls move above the frame.
+    if (stacked === (conditions.nextElementSibling === phone)) return;
+    const focus = conditions.contains(document.activeElement) ? document.activeElement : null;
+    if (stacked) phone.before(conditions);
+    else phone.after(conditions);
+    focus?.focus({ preventScroll: true });
+  }
+
+  function setPane(pane) {
+    root.dataset.reviewPane = pane;
+    for (const button of document.querySelectorAll(".mast [data-pane]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.pane === pane));
+    }
+  }
+
+  function selectPage(value) {
+    const key = value.replace(/^#/, "");
+    return pages.get(key) || pages.get("rules-" + key);
+  }
+
+  function takeFocus(node, scroll) {
+    if (!node) return;
+    if (!node.matches("a[href], button, select, input, textarea, summary, [tabindex]")) {
+      node.tabIndex = -1;
+    }
+    node.focus({ preventScroll: true });
+    if (scroll) node.scrollIntoView({ block: "nearest" });
+  }
+
+  function render(view, { focus = false, replay = false, source = "link" } = {}) {
+    const previous = active;
+    active = view;
+    for (const page of pages.values()) page.hidden = page !== view.page;
+    for (const screen of screens.values()) screen.hidden = screen !== view.screen;
+    setPane(view.pane);
+    sizeFrame();
+    if (featureSelect) {
+      const option = [...featureSelect.options].find(item => selectPage(item.value) === view.page);
+      featureSelect.selectedIndex = option?.index ?? -1;
+    }
+    filterConditions(view.screen.dataset.screen);
+    for (const link of document.querySelectorAll(".doc-page a[data-state-screen]")) {
+      const item = states.get(decode(link.hash.slice(1)));
+      if (item && item.page === view.page && item.state === view.state) {
+        link.setAttribute("aria-current", "location");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    }
+    if (previous?.page !== view.page) view.page.closest(".doc-panel").scrollTop = 0;
+    if (previous?.screen !== view.screen) {
+      view.screen.scrollTop = 0;
+      phone.closest(".preview-panel").scrollTop = 0;
+    }
+    if (replay || previous?.screen !== view.screen || previous?.state !== view.state) {
+      const snapshot = source === "initial" || source === "history" ? history.state?.prdReview?.snapshot : undefined;
+      document.dispatchEvent(new CustomEvent("prd:show", { detail: {
+        screen: view.screen.dataset.screen, feature: view.screen.dataset.feature, state: view.state,
+        source, snapshot
+      } }));
+    }
+    if (active !== view) return;
+    if (view.target) {
+      if (focus) takeFocus(view.target, false);
+      view.target.scrollIntoView({ block: "start" });
+    } else if (focus) {
+      const area = view.pane === "prototype" ? view.screen : view.page;
+      const heading = area.querySelector("h1, h2, h3, h4") || area;
+      takeFocus(heading, view.pane === "spec" || heading !== area);
+    }
+  }
+
+  function save(view, hash, replace, sameProductAnchor = false) {
+    const record = {
+      hash, page: view.page.id, screen: view.screen.dataset.screen,
+      state: view.state, pane: view.pane
+    };
+    const previous = history.state?.prdReview;
+    if (previous && "snapshot" in previous && (sameProductAnchor || (replace && previous.hash === hash))) {
+      record.snapshot = previous.snapshot;
+    }
+    const data = { ...history.state, prdReview: record };
+    if (replace) history.replaceState(data, "");
+    else history.pushState(data, "", hash);
+  }
+
+  // Store a structured-cloneable product snapshot on this entry only. A fresh
+  // deep link has no snapshot and can initialize its documented example state.
+  function remember(value) {
+    const entry = history.state?.prdReview;
+    if (!active || !entry || entry.hash !== location.hash) return false;
+    history.replaceState({ ...history.state, prdReview: { ...entry, snapshot: value } }, "");
+    return true;
+  }
+
+  function visit(view, hash, options) {
+    const sameProduct = active?.screen === view.screen && active?.state === view.state;
+    const same = hash === location.hash && active?.page === view.page && sameProduct;
+    // A local reference only changes reading position within the current product
+    // screen. Its history entry must retain the draft already shown on that screen.
+    save(view, hash, same, Boolean(view.target) && sameProduct);
+    render(view, options);
+  }
+
+  function show(name, options = {}) {
+    const screen = screens.get(name);
+    if (!screen) return false;
+    const key = options?.state || null;
+    const view = forScreen(screen, key);
+    const stateId = "state-" + screen.dataset.feature + "/" + key;
+    if (key && states.get(stateId)?.screen !== screen) return false;
+    const hash = "#" + (key ? stateId : view.page.id);
+    const moveFocus = active?.screen !== screen || !phone.contains(document.activeElement);
+    visit(view, hash, { focus: moveFocus, replay: true, source: "action" });
+    return true;
+  }
+
+  function restore(source = "initial") {
+    let view = fromHash(location.hash) || forPage(pages.get("overview") || firstPage);
+    const saved = history.state?.prdReview;
+    if (saved?.hash === location.hash && pages.has(saved.page) && screens.has(saved.screen)) {
+      view = {
+        ...view, page: pages.get(saved.page), screen: screens.get(saved.screen),
+        state: saved.state, pane: saved.pane === "prototype" ? "prototype" : "spec"
+      };
+    } else if (source === "history") {
+      source = "link";
+    }
+    save(view, location.hash, true);
+    render(view, { focus: source !== "initial", replay: true, source });
+  }
+
+  function reset() {
+    for (const field of conditions?.querySelectorAll("select[data-condition]") || []) {
+      const option = [...field.options].find(item => item.defaultSelected) || field.options[0];
+      field.selectedIndex = option?.index ?? -1;
+    }
+    document.dispatchEvent(new CustomEvent("prd:reset"));
+    show(startScreen(firstPage).dataset.screen);
+  }
+
+  function onClick(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey ||
+        event.metaKey || event.shiftKey || !(event.target instanceof Element)) return;
+    const control = event.target.closest("[data-pane], [data-to], [data-reset], a[href^='#']");
+    if (!control || control.hasAttribute("download") ||
+        (control.target && control.target.toLowerCase() !== "_self")) return;
+    if (control.matches(".mast [data-pane]")) {
+      const pane = control.dataset.pane;
+      if (pane !== "prototype" && pane !== "spec") return;
+      event.preventDefault();
+      active = { ...active, pane };
+      setPane(pane);
+      sizeFrame();
+      save(active, location.hash, true);
+    } else if (control.matches("[data-reset]")) {
+      event.preventDefault();
+      reset();
+    } else if (control.matches("[data-to]")) {
+      if (show(control.dataset.to)) event.preventDefault();
+    } else if (control.hash) {
+      const view = fromHash(control.hash);
+      if (!view) return;
+      event.preventDefault();
+      visit(view, control.hash, { focus: true, replay: !!view.state && !view.target });
+    }
+  }
+
+  function initialize() {
+    if (!initializing) return;
+    initializing = false;
+    phone = document.querySelector(".stage .phone");
+    if (!phone) return;
+    for (const page of document.querySelectorAll(".doc-panel .doc-page[id]")) pages.set(page.id, page);
+    for (const screen of phone.querySelectorAll(":scope > .screen[data-screen][data-feature]")) {
+      screens.set(screen.dataset.screen, screen);
+    }
+    featurePages = [...pages.values()].filter(page => slug(page));
+    firstPage = featurePages[0] || pages.values().next().value;
+    firstScreen = screens.values().next().value;
+    if (!firstPage || !firstScreen) return;
+    for (const page of featurePages) {
+      const prefix = "state-" + slug(page) + "/";
+      for (const link of page.querySelectorAll("a[href^='#state-'][data-state-screen]")) {
+        const id = decode(link.hash.slice(1));
+        const screen = screens.get(link.dataset.stateScreen);
+        if (id.startsWith(prefix) && id.length > prefix.length && screen?.dataset.feature === slug(page)) {
+          states.set(id, forScreen(screen, id.slice(prefix.length)));
+        }
+      }
+    }
+    conditions = phone.closest(".stage").querySelector(".conditions");
+    featureSelect = document.querySelector(".doc-nav [data-feature-select]");
+    featureSelect?.addEventListener("change", () => {
+      const page = selectPage(featureSelect.value);
+      if (page) visit(forPage(page), "#" + page.id);
+    });
+    document.addEventListener("click", onClick);
+    // A fragment traversal can fire both events. The saved view also distinguishes
+    // two product screens that share the same feature and address.
+    window.addEventListener("popstate", () => restore("history"));
+    window.addEventListener("hashchange", () => {
+      if (history.state?.prdReview?.hash !== location.hash) restore("link");
+    });
+    root.setAttribute("data-prd-interactive", "");
+    restore();
+    if ("ResizeObserver" in window) {
+      const observer = new ResizeObserver(sizeFrame);
+      observer.observe(phone);
+      observer.observe(phone.parentElement);
+    } else {
+      window.addEventListener("resize", sizeFrame);
+    }
+  }
+
+  window.PRD = { show, condition, remember };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initialize, { once: true });
+  } else {
+    setTimeout(initialize, 0);
+  }
+})();
+</script>
+  <script>
+    (() => {
+      const byId = id => document.getElementById(id);
+      const article = { id: 'riverside-market', title: '沿河走到周末菜场', meta: '散步手记 · 3 分钟阅读' };
+      const network = document.querySelector('[data-condition="network"]');
+      const nameField = byId('rl-name');
+      const validationMessages = {
+        empty: '请填写清单名称。',
+        duplicate: '这个名称已经用过了，换一个试试。'
+      };
+      const origins = {
+        article: ['从文章收藏', '首次进入时，预选第一份清单。'],
+        created: ['新建成功后继续收藏', '返回时预选刚建的空清单。'],
+        cancelled: ['取消新建后继续收藏', '返回时保留进入新建页前选中的清单。'],
+        failed: ['收藏失败后重新选择', '返回时保留刚才收藏失败的目标清单。']
+      };
+
+      function initialModel() {
+        return {
+          lists: [
+            { id: 'weekend', name: '周末慢读', articles: [
+              { id: 'cloud-notes', title: '给云留一页空白', meta: '日常随笔 · 4 分钟阅读' }
+            ] },
+            { id: 'street', name: '街角笔记', articles: [
+              { id: 'blue-door', title: '蓝门旁的小修理铺', meta: '街巷观察 · 2 分钟阅读' },
+              { id: 'under-the-eaves', title: '屋檐下的旧长凳', meta: '日常随笔 · 3 分钟阅读' }
+            ] }
+          ],
+          selected: 'weekend',
+          savedTo: '',
+          nextId: 1,
+          origin: 'article',
+          notice: '',
+          draft: '',
+          issue: '',
+          retryFailed: false
+        };
+      }
+
+      let model = initialModel();
+      let currentScreen = '';
+
+      function selectedList() {
+        return model.lists.find(list => list.id === model.selected);
+      }
+
+      function addList(name) {
+        const list = { id: 'list-' + model.nextId++, name, articles: [] };
+        model.lists.push(list);
+        model.selected = list.id;
+        model.origin = 'created';
+        model.notice = '已新建「' + name + '」';
+      }
+
+      function addArticle() {
+        const list = selectedList();
+        if (!list.articles.some(item => item.id === article.id)) list.articles.unshift(article);
+        model.savedTo = list.id;
+      }
+
+      function navigate(screen, state = '') {
+        window.PRD.show(screen, state ? { state } : {});
+      }
+
+      function remember() {
+        window.PRD.remember({ model, network: network.value });
+      }
+
+      // 规格中的状态链接用固定示例打开。页面内的按钮沿用读者刚输入的名称和选择。
+      function prepareState(state) {
+        model = initialModel();
+        switch (state) {
+          case 'created':
+            addList('路上拾记');
+            break;
+          case 'returned':
+            model.selected = 'street';
+            model.origin = 'cancelled';
+            break;
+          case 'offline':
+          case 'retry-offline':
+            model.selected = 'street';
+            model.retryFailed = state === 'retry-offline';
+            network.value = 'offline';
+            break;
+          case 'saved':
+            addArticle();
+            break;
+          case 'empty':
+          case 'duplicate':
+            model.draft = state === 'duplicate' ? '周末慢读' : '';
+            model.issue = state;
+            break;
+        }
+      }
+
+      function nameAndMeta(title, meta) {
+        const group = document.createElement('span');
+        const heading = document.createElement('strong');
+        const detail = document.createElement('small');
+        heading.textContent = title;
+        detail.textContent = meta;
+        group.append(heading, detail);
+        return group;
+      }
+
+      function renderPicker() {
+        const options = document.createDocumentFragment();
+        for (const list of model.lists) {
+          const label = document.createElement('label');
+          const input = document.createElement('input');
+          label.className = 'rl-option';
+          input.type = 'radio';
+          input.name = 'rl-list';
+          input.value = list.id;
+          input.checked = list.id === model.selected;
+          label.append(nameAndMeta(list.name, list.articles.length + ' 篇文章'), input);
+          options.append(label);
+        }
+        byId('rl-options').replaceChildren(options);
+        const notice = byId('rl-created-notice');
+        notice.textContent = model.notice;
+        notice.hidden = !model.notice;
+        const [name, difference] = origins[model.origin];
+        byId('rl-flow-title').textContent = name;
+        byId('rl-flow-difference').textContent = difference;
+      }
+
+      function renderValidation() {
+        const message = byId('rl-name-error');
+        message.textContent = validationMessages[model.issue] || '';
+        message.hidden = !model.issue;
+        nameField.setAttribute('aria-invalid', model.issue ? 'true' : 'false');
+      }
+
+      function renderFailure() {
+        byId('rl-failure-detail').textContent = '《' + article.title + '》还没有加入「' + selectedList().name + '」。';
+        let message = '网络未连接，请联网后重试。';
+        if (window.PRD.condition('network') === 'online') message = '网络已恢复，可以重试收藏。';
+        else if (model.retryFailed) message = '网络仍未连接，请联网后再试。';
+        byId('rl-network-status').textContent = message;
+      }
+
+      function renderResult() {
+        const list = selectedList();
+        byId('rl-result-title').textContent = list.name;
+        byId('rl-result-count').textContent = '共 ' + list.articles.length + ' 篇文章';
+        const items = list.articles.map(item => {
+          const row = document.createElement('li');
+          row.append(nameAndMeta(item.title, item.meta));
+          return row;
+        });
+        byId('rl-result-articles').replaceChildren(...items);
+      }
+
+      function save(retrying) {
+        if (window.PRD.condition('network') === 'offline') {
+          model.retryFailed = retrying;
+          navigate('save-error', retrying ? 'retry-offline' : 'offline');
+          return;
+        }
+        addArticle();
+        navigate('saved-list', 'saved');
+      }
+
+      document.addEventListener('prd:reset', () => {
+        model = initialModel();
+        currentScreen = '';
+        network.value = 'online';
+      });
+      document.addEventListener('prd:show', ({ detail }) => {
+        const state = detail.state || '';
+        const restoring = detail.source === 'history' || detail.source === 'initial';
+        const snapshot = restoring ? detail.snapshot : null;
+        currentScreen = detail.screen;
+        if (snapshot) {
+          model = snapshot.model;
+          network.value = snapshot.network;
+        } else if (detail.source !== 'action' && state) {
+          prepareState(state);
+        }
+        if (currentScreen === 'article') {
+          byId('rl-collect-label').textContent = model.savedTo ? '查看已收藏的清单' : '收藏到清单';
+        } else if (currentScreen === 'list-picker') {
+          renderPicker();
+        } else if (currentScreen === 'list-editor') {
+          if (!snapshot && detail.source !== 'action' && !state) {
+            model.draft = '';
+            model.issue = '';
+          }
+          nameField.value = model.draft;
+          renderValidation();
+        } else if (currentScreen === 'save-error') {
+          renderFailure();
+        } else if (currentScreen === 'saved-list') {
+          renderResult();
+        }
+        remember();
+      });
+
+      byId('rl-collect').addEventListener('click', () => {
+        if (model.savedTo) {
+          model.selected = model.savedTo;
+          navigate('saved-list', 'saved');
+          return;
+        }
+        model.selected = model.lists[0].id;
+        model.origin = 'article';
+        model.notice = '';
+        navigate('list-picker', 'choose');
+      });
+      byId('rl-options').addEventListener('change', event => {
+        model.selected = event.target.value;
+        model.notice = '';
+        byId('rl-created-notice').hidden = true;
+        remember();
+      });
+      byId('rl-leave-picker').addEventListener('click', () => navigate('article'));
+      byId('rl-open-editor').addEventListener('click', () => {
+        model.draft = '';
+        model.issue = '';
+        navigate('list-editor', 'draft');
+      });
+      nameField.addEventListener('input', () => {
+        model.draft = nameField.value;
+        const hadError = Boolean(model.issue);
+        model.issue = '';
+        if (hadError) {
+          navigate('list-editor', 'draft');
+          return;
+        }
+        renderValidation();
+        remember();
+      });
+      byId('rl-form').addEventListener('submit', event => {
+        event.preventDefault();
+        model.draft = nameField.value;
+        const name = model.draft.trim();
+        if (!name || model.lists.some(list => list.name === name)) {
+          model.issue = name ? 'duplicate' : 'empty';
+          navigate('list-editor', model.issue);
+          nameField.focus();
+          return;
+        }
+        addList(name);
+        model.draft = '';
+        model.issue = '';
+        navigate('list-picker', 'created');
+      });
+      byId('rl-cancel-editor').addEventListener('click', () => {
+        model.draft = '';
+        model.issue = '';
+        model.notice = '';
+        model.origin = 'cancelled';
+        navigate('list-picker', 'returned');
+      });
+      byId('rl-save').addEventListener('click', () => save(false));
+      byId('rl-retry').addEventListener('click', () => save(true));
+      byId('rl-back-picker').addEventListener('click', () => {
+        model.origin = 'failed';
+        model.notice = '';
+        navigate('list-picker');
+      });
+      byId('rl-back-article').addEventListener('click', () => navigate('article'));
+      network.addEventListener('change', () => {
+        if (currentScreen === 'save-error') renderFailure();
+        remember();
+      });
+    })();
+  </script>
+<script type="application/json" id="prd-index" data-prd-index>{"version":"1.0.0","change":"1.0.0 初稿，包含选择清单、新建与取消、名称校验、离线重试和收藏结果。","features":[{"key":"collect","title":"收藏文章","href":"#rules-collect","states":[{"key":"choose","label":"从文章进入","screen":"list-picker","href":"#state-collect/choose"},{"key":"created","label":"新建成功后返回","screen":"list-picker","href":"#state-collect/created"},{"key":"returned","label":"取消新建后返回","screen":"list-picker","href":"#state-collect/returned"},{"key":"offline","label":"查看离线失败","screen":"save-error","href":"#state-collect/offline","condition":"点「确认收藏」时离线","result":"网络未连接，请联网后重试。 失败页保留目标清单。篇数保持原值，可以重试或返回选择清单。","feedback":["网络未连接，请联网后重试。"]},{"key":"retry-offline","label":"查看再次失败","screen":"save-error","href":"#state-collect/retry-offline","condition":"点「重试收藏」时仍然离线","result":"网络仍未连接，请联网后再试。 停留在失败页。把网络切换到在线后可以再次重试。","feedback":["网络仍未连接，请联网后再试。"]},{"key":"saved","label":"查看收藏后的清单","screen":"saved-list","href":"#state-collect/saved"}],"reuses":[],"start":"article"},{"key":"new-list","title":"新建清单","href":"#rules-new-list","states":[{"key":"draft","label":"空白的新建页","screen":"list-editor","href":"#state-new-list/draft"},{"key":"empty","label":"查看名称为空","screen":"list-editor","href":"#state-new-list/empty","condition":"提交空名称或仅含空白的名称","result":"请填写清单名称。 提示显示在输入框下方。输入名称后可以再次创建。","feedback":["请填写清单名称。"]},{"key":"duplicate","label":"查看名称重复","screen":"list-editor","href":"#state-new-list/duplicate","condition":"提交与已有清单相同的名称","result":"这个名称已经用过了，换一个试试。 保留输入内容，改名后可以再次创建。","feedback":["这个名称已经用过了，换一个试试。"]}],"reuses":[{"key":"collect","label":"收藏文章的选择清单页","source":"#state-collect/created"}],"start":"list-editor"}],"counts":{"features":2,"screens":5,"states":9}}</script>
+</body>
+</html>

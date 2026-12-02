@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="prd-version" content="1.0.0">
+  <meta name="changelog" content="1.0.0 初稿，包含预览、应用和取消字号调整。">
+  <title>调整阅读字号 · 交互需求模板</title>
+  <style data-prd-shell></style>
+  <style>
+    .phone .ts-view {
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+      color: #242923;
+      background: #fbfaf6;
+      font-family: system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    .ts-view *, .ts-view *::before, .ts-view *::after { box-sizing: border-box; }
+    .ts-view :where(button, input) { font: inherit; }
+    .ts-view button { cursor: pointer; }
+    .ts-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 62px;
+      padding: 8px 20px;
+      border-bottom: 1px solid #deded4;
+      font-size: 15px;
+      font-weight: 650;
+    }
+    .ts-top button {
+      min-height: 44px;
+      padding: 4px 8px;
+      color: #335642;
+      background: transparent;
+      border: 0;
+      font-weight: 650;
+    }
+    .ts-content { flex: 1; padding: 28px 23px; }
+    .ts-genre { margin: 0 0 9px; color: #58654f; font-size: 13px; }
+    .ts-title {
+      margin: 0 0 22px;
+      font-family: ui-serif, serif;
+      font-size: 30px;
+      font-weight: 650;
+      line-height: 1.38;
+    }
+    .ts-prose { font-size: 17px; line-height: 1.9; }
+    .ts-prose[data-size="large"] { font-size: 21px; }
+    .ts-prose p { margin: 0 0 1.05em; }
+    .ts-choices { margin: 0 0 24px; padding: 0; border: 0; }
+    .ts-choices legend, .ts-preview h4 {
+      margin: 0 0 10px;
+      padding: 0;
+      color: #4d5a4d;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .ts-choices label {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 55px;
+      border-bottom: 1px solid #deded4;
+      cursor: pointer;
+    }
+    .ts-choices input { width: 20px; height: 20px; margin: 0; accent-color: #365d46; }
+    .ts-preview { padding: 17px 18px; background: #f0efe7; border-radius: 12px; }
+    .ts-preview p { margin: 0; }
+    .ts-actions { margin-top: auto; padding: 12px 23px 24px; }
+    .ts-apply {
+      width: 100%;
+      min-height: 48px;
+      border: 0;
+      border-radius: 9px;
+      color: #fff;
+      background: #365d46;
+      font-weight: 650;
+    }
+    .ts-apply:disabled { cursor: default; color: #586358; background: #e1e5dc; }
+    .ts-view :focus-visible { outline: 3px solid #416c9e; outline-offset: 3px; }
+  </style>
+<script data-source-entry>
+if (location.pathname.endsWith('.src.html')) {
+  const target = new URL(location.href);
+  target.pathname = target.pathname.slice(0, -9) + '.html';
+  location.replace(target.href);
+}
+</script>
+</head>
+<body>
+  <header class="mast">
+    <div class="mast-title">
+      <h1>调整阅读字号</h1>
+      <p>交互需求模板</p>
+    </div>
+    <div class="pane-switch" role="group" aria-label="切换面板">
+      <button type="button" data-pane="prototype">原型</button>
+      <button type="button" data-pane="spec">规格</button>
+    </div>
+  </header>
+  <div class="workspace">
+    <aside class="preview-panel" aria-label="交互原型">
+      <div class="preview-head">
+        <h2>手机原型</h2>
+        <button type="button" data-reset>重置</button>
+      </div>
+      <div class="stage">
+        <div class="phone">
+          <section class="screen" data-screen="reader" data-feature="text-size" aria-label="文章正文">
+            <div class="ts-view">
+              <div class="ts-top">
+                <span>阅读</span>
+                <button type="button" id="ts-open">字号</button>
+              </div>
+              <div class="ts-content">
+                <p class="ts-genre">日常随笔</p>
+                <h3 class="ts-title">窗台上的树影</h3>
+                <div class="ts-prose" id="ts-article" data-size="standard">
+                  <p>下午三点，树影刚好落在窗台上。我把杯子往旁边挪了挪，给那片摇晃的叶子腾出位置。</p>
+                  <p>风起的时候，影子先动，才听见楼下树叶的声音。等我读完手边那一页，阳光已经爬上了杯沿。</p>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="screen" data-screen="size-picker" data-feature="text-size" aria-label="选择正文字号" hidden>
+            <div class="ts-view">
+              <div class="ts-top">
+                <span>正文字号</span>
+                <button type="button" id="ts-cancel">取消</button>
+              </div>
+              <div class="ts-content">
+                <fieldset class="ts-choices">
+                  <legend>选择字号</legend>
+                  <label><input type="radio" name="ts-size" value="standard" checked>标准</label>
+                  <label><input type="radio" name="ts-size" value="large">大号</label>
+                </fieldset>
+                <section class="ts-preview" aria-labelledby="ts-preview-label">
+                  <h4 id="ts-preview-label">阅读效果</h4>
+                  <p class="ts-prose" id="ts-sample" data-size="standard">下午三点，树影刚好落在窗台上。我把杯子往旁边挪了挪，给那片摇晃的叶子腾出位置。</p>
+                </section>
+              </div>
+              <div class="ts-actions">
+                <button class="ts-apply" type="button" id="ts-apply" disabled>应用</button>
+              </div>
+            </div>
+          </section>
+        </div>
+        <aside class="conditions" data-anno aria-label="原型旁注">
+          <div class="review-caption" data-for="size-picker">
+            <h3>预览字号</h3>
+            <p>选择立即作用于样文，点「应用」后正文才使用该字号。</p>
+          </div>
+        </aside>
+      </div>
+    </aside>
+    <main class="doc-panel">
+      <nav class="doc-nav" aria-label="规格导航">
+        <label for="ts-feature">查看规格</label>
+        <select id="ts-feature" data-feature-select>
+          <option value="overview">需求概览</option>
+          <option value="text-size">调整阅读字号</option>
+        </select>
+      </nav>
+      <article class="doc-page" id="overview">
+        <h2>需求概览</h2>
+        <h3>目的</h3>
+        <p>读者觉得字小时，可以用同一段文字比较两种字号，再把合适的字号应用到正在读的文章。</p>
+        <h3>功能清单</h3>
+        <ul>
+          <li><a href="#rules-text-size">调整阅读字号</a>支持预览、应用和取消。</li>
+        </ul>
+        <h3>主流程</h3>
+        <ol class="review-flow">
+          <li>在文章右上角点「字号」。</li>
+          <li>选「大号」，在「阅读效果」中查看样文。</li>
+          <li>点「应用」回到文章，正文使用大号。</li>
+        </ol>
+        <h3>分流</h3>
+        <p>读者可以<a href="#state-text-size/cancelled">取消本次调整</a>。当选项与当前字号相同，<a href="#state-text-size/unchanged">「应用」不可点</a>。</p>
+        <p class="source-note">此模板使用原创示意界面，设计视口为 390 × 844。</p>
+      </article>
+      <article class="doc-page" id="rules-text-size" data-start="reader">
+        <h2>调整阅读字号</h2>
+        <p>阅读页右上角的「字号」打开设置。进入时选中当前正文正在使用的字号。</p>
+        <h3>交互规则</h3>
+        <dl class="rule-list">
+          <div><dt>预览</dt><dd>标准为 17 像素，大号为 21 像素。点选后，样文立即改变字号。</dd></div>
+          <div><dt>应用</dt><dd>回到原文章，正文使用新字号。标题和工具栏使用各自的固定字号。</dd></div>
+          <div><dt>取消</dt><dd>回到原文章，保留打开设置前的正文字号。</dd></div>
+        </dl>
+        <h3>查看操作结果</h3>
+        <ul class="status-list">
+          <li>比较样文，查看<a href="#state-text-size/large-preview" data-state-screen="size-picker">标准改为大号</a>或<a href="#state-text-size/standard-preview" data-state-screen="size-picker">大号改为标准</a>。</li>
+          <li>应用后回到文章，查看<a href="#state-text-size/applied" data-state-screen="reader">大号正文</a>或<a href="#state-text-size/standard-body" data-state-screen="reader">恢复标准后的正文</a>。</li>
+          <li><a href="#state-text-size/cancelled" data-state-screen="reader">查看取消调整后的标准正文</a></li>
+          <li>使用大号的读者<a href="#state-text-size/large-unchanged" data-state-screen="size-picker">再次打开设置</a>时，大号仍被选中。</li>
+        </ul>
+        <h3>边界情况</h3>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">发生条件</th><th scope="col">读者看到的结果</th><th scope="col">查看状态</th></tr></thead>
+            <tbody>
+              <tr data-exception><td>选中的字号与正文相同</td><td>「应用」不可点，仍可改选或取消。</td><td><a href="#state-text-size/unchanged" data-state-screen="size-picker">查看同字号</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </main>
+  </div>
+  <script data-prd-runtime></script>
+  <script>
+    (() => {
+      const choices = [...document.querySelectorAll('input[name="ts-size"]')];
+      const article = document.getElementById('ts-article');
+      const sample = document.getElementById('ts-sample');
+      const apply = document.getElementById('ts-apply');
+      const samples = {
+        unchanged: ['standard', 'standard'],
+        'large-unchanged': ['large', 'large'],
+        'large-preview': ['standard', 'large'],
+        'standard-preview': ['large', 'standard'],
+        applied: ['large', 'large'],
+        'standard-body': ['standard', 'standard'],
+        cancelled: ['standard', 'standard']
+      };
+      let currentSize = 'standard';
+      let previewSize = 'standard';
+
+      function render() {
+        article.dataset.size = currentSize;
+        sample.dataset.size = previewSize;
+        for (const choice of choices) choice.checked = choice.value === previewSize;
+        apply.disabled = previewSize === currentSize;
+      }
+
+      function openPicker() {
+        let state;
+        if (previewSize === currentSize) {
+          state = currentSize === 'large' ? 'large-unchanged' : 'unchanged';
+        } else {
+          state = previewSize === 'large' ? 'large-preview' : 'standard-preview';
+        }
+        window.PRD.show('size-picker', { state });
+      }
+
+      function reset() {
+        currentSize = 'standard';
+        previewSize = 'standard';
+        render();
+      }
+
+      document.addEventListener('prd:reset', reset);
+      document.addEventListener('prd:show', ({ detail }) => {
+        const restoring = detail.source === 'history' || detail.source === 'initial';
+        if (restoring && detail.snapshot) {
+          ({ currentSize, previewSize } = detail.snapshot);
+        } else if (detail.source !== 'action' && samples[detail.state]) {
+          [currentSize, previewSize] = samples[detail.state];
+        } else if (detail.source !== 'action' && detail.screen === 'size-picker') {
+          previewSize = currentSize;
+        }
+        render();
+        window.PRD.remember({ currentSize, previewSize });
+      });
+
+      document.getElementById('ts-open').addEventListener('click', () => {
+        previewSize = currentSize;
+        openPicker();
+      });
+      for (const choice of choices) {
+        choice.addEventListener('change', () => {
+          previewSize = choice.value;
+          openPicker();
+        });
+      }
+      apply.addEventListener('click', () => {
+        if (currentSize === previewSize) return;
+        currentSize = previewSize;
+        window.PRD.show('reader', { state: currentSize === 'large' ? 'applied' : 'standard-body' });
+      });
+      document.getElementById('ts-cancel').addEventListener('click', () => {
+        previewSize = currentSize;
+        window.PRD.show('reader', { state: currentSize === 'standard' ? 'cancelled' : 'applied' });
+      });
+    })();
+  </script>
+</body>
+</html>

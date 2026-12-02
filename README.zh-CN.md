@@ -15,6 +15,8 @@
 
 两个版本的技能名都是 `box-prd-create`，装其中一个即可。
 
+需要可交互的离线 HTML 交付稿时，可以独立使用 [HTML PRD 技能](skills/box-prd-html/SKILL.md)。[可编辑模板](skills/box-prd-html/assets/template.html)和[阅读清单范例](skills/box-prd-html/examples/reading-list.html)下载后可直接打开。
+
 ## 解决什么问题
 
 让 AI 直接写 IM 功能的 PRD，常见三个问题：
